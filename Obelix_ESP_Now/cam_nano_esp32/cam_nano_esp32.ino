@@ -54,13 +54,13 @@ bool stoppedByTimeout = false;
 
 // ======================= ESP-NOW Callback =======================
 
-void onDataRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
+void onDataRecv(const uint8_t *mac, const uint8_t *data, int len) {
   portENTER_CRITICAL(&dataMux);
 
   // Rohdaten für Debug-Ausgabe sichern
   g_rawLen = (len > (int)sizeof(g_rawBuf)) ? sizeof(g_rawBuf) : len;
   memcpy(g_rawBuf, data, g_rawLen);
-  for (int i = 0; i < 6; i++) g_rawMac[i] = info->src_addr[i];
+  for (int i = 0; i < 6; i++) g_rawMac[i] = mac[i];
   g_newRawData = true;
 
   // Joystick-Paket erkennen (anhand der Länge)
