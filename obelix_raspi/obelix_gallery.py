@@ -1,4 +1,5 @@
 import yaml
+import shutil
 from flask import send_from_directory
 from os import path
 from pathlib import Path
@@ -20,6 +21,10 @@ class ObelixGallery:
     def get_image(self, sub_path=''):
         if sub_path.endswith(('.jpg', '.jpeg', '.JPG', '.JPEG', '.h264')):
             return send_from_directory(self.real_path, sub_path, as_attachment=False)
+        if sub_path.endswith(('.zip', '.ZIP')):
+            archive_path = self.get_archive(sub_path)
+            if archive_path:
+                return send_from_directory(self.real_path, sub_path, as_attachment=True)
 
     def get_contents(self, sub_path=None):
         if sub_path:
@@ -35,10 +40,24 @@ class ObelixGallery:
                 if path.exists(index):
                     try:
                         with open(index, 'r') as yaml_file:
-                            result.append(yaml.safe_load(yaml_file))
+                            yml_content = yaml.safe_load(yaml_file)
+                            yml_content['folder'] = '/gallery/' + img_folder.name
+                            result.append(yml_content)
                     except yaml.YAMLError as exc:
                         print("Could net read file:", index, exc)
         return result
+
+    def get_archive(self, subpath=''):
+        file_name = subpath[:-4]
+        base_name = path.join(self.real_path, file_name)
+        if path.isdir(base_name):
+            return shutil.make_archive(
+                base_name=base_name,
+                format='zip',
+                root_dir=self.real_path,
+                base_dir=file_name
+            )
+        return ''
 
 # Debug code
 # gallery = ObelixGallery()
