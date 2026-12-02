@@ -61,7 +61,7 @@ def main():
         print("Can't stitch images, error code = %d" % status)
         sys.exit(-1)
 
-    cv.imwrite('result.jpg', pano)
+    cv.imwrite('result2.jpg', pano)
     print("stitching completed successfully. %s saved!")
 
     print('Done')
