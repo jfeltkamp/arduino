@@ -144,15 +144,22 @@ void loop() {
     g_newRawData = false;
     portEXIT_CRITICAL(&dataMux);
 
-    Serial.printf("ESP-NOW von %02X:%02X:%02X:%02X:%02X:%02X, %d Bytes: ",
-                  mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], len);
-    for (int i = 0; i < len; i++) Serial.printf("%02X ", buf[i]);
+    Serial.printf("[%lu ms] %02X:%02X:%02X:%02X:%02X:%02X (%d B) ",
+                  millis(), mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], len);
+
     if (len == sizeof(JoystickData)) {
       JoystickData jd;
       memcpy(&jd, buf, sizeof(jd));
-      Serial.printf("| Joystick vX=%d", jd.vX);
+      Serial.printf("JOYSTICK vX=%d (%.0f%%)\n", jd.vX, 100.0f * jd.vX / JOY_MAX);
+    } else {
+      Serial.print("UNBEKANNT hex=");
+      for (int i = 0; i < len; i++) Serial.printf("%02X", buf[i]);
+      Serial.print(" ascii=");
+      for (int i = 0; i < len; i++) {
+        Serial.print((buf[i] >= 32 && buf[i] < 127) ? (char)buf[i] : '.');
+      }
+      Serial.println();
     }
-    Serial.println();
   }
 
   // --- 2. Neue Joystick-Daten auswerten ---
