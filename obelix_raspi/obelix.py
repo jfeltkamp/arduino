@@ -127,7 +127,7 @@ class Obelix:
         if isinstance(param, dict):
             cmd_serial = json.dumps(param) + "\n"
             self.ser.write((json.dumps(param) + "\n").encode())
-        else
+        else:
             cmd_serial = f"{cmd}:{param}\n"
             self.ser.write(cmd_serial.encode('utf-8'))
         if await_resp:
