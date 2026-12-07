@@ -124,7 +124,7 @@ class Obelix:
     # Sends commands to Arduino
     # If option set: awaits response before allows to continue. Times out after 60 seconds.
     def arduino_command(self, cmd, param, await_resp=False):
-        if isinstance(param, dict)
+        if isinstance(param, dict):
             cmd_serial = json.dumps(param) + "\n"
             self.ser.write((json.dumps(param) + "\n").encode())
         else
