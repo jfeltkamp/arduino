@@ -11,12 +11,11 @@ const int TASTER = 27;
 const int TWEAK = 26;
 
 // MAC-Adresse des empfangenden ESP32.
-// Beispiel: {0x24, 0x6F, 0x28, 0x12, 0x34, 0x56}  E4:B0:63:AD:CA:B4
 uint8_t macA[] = { 0xE4, 0xB0, 0x63, 0xAD, 0xCA, 0xB4 };
 //  CAMERA: Arduino Nano ESP32 20:6E:F1:32:4E:AC
 uint8_t macB[] = { 0x20, 0x6E, 0xF1, 0x32, 0x4E, 0xAC };
 
-const uint8_t ID_VALUE = 1;
+const uint8_t ESP_ID = 3;
 
 // Beide ESP32 müssen denselben Kanal verwenden.
 // Falls kein WLAN-Netzwerk beteiligt ist, müssen beide Geräte
@@ -52,6 +51,7 @@ const int MIN_CHANGE = 3;
 struct __attribute__((packed)) ControlPacket
 {
   uint8_t Id;
+  uint8_t To;
   int16_t vX;
   int16_t vY;
   int16_t vZ;
@@ -190,7 +190,8 @@ bool isOutsideDeadZone(float delta)
 
 void sendPacket(int16_t x, int16_t y, int16_t z)
 {
-  packet.Id = ID_VALUE;
+  packet.Id = ESP_ID;
+  packet.To = (digitalRead(TWEAK) == LOW) ? 1 : 2;
   packet.vX = x;
   packet.vY = y;
   packet.vZ = z;
