@@ -38,8 +38,8 @@ class ObelixParams:
         # axis
         self.mpa = 20000 # max position axis (+-)
         self.va = 800
-        self.va1 = 100
-        self.va2 = 1500
+        self.va1 = 10
+        self.va2 = 512
         # direction definitions
         self.dx = 1 # increase steps turns right => positive
         self.dy = -1 # increase steps turns up => negative
@@ -47,8 +47,8 @@ class ObelixParams:
         # Speed of focus
         self.mpf = 5000 # max position focus (+-)
         self.vf = 800
-        self.vf1 = 100
-        self.vf2 = 1500
+        self.vf1 = 10
+        self.vf2 = 512
         self.calc_deg()
 
     def set_params_from_response(self, response):
