@@ -54,10 +54,7 @@ class ObelixAnalog:
     def set_axis_speed(self, analog_x, analog_y):
         self.speed_x = get_val_from_analog(analog_x, self.obelix.params.va1, self.obelix.params.va2)
         self.speed_y = get_val_from_analog(analog_y, self.obelix.params.va1, self.obelix.params.va2, True)
-        print(f"Speedy: {self.speed_x}, {self.speed_y}")
-
-        self.obelix.analog_command(ObelixCommands("ard_x", f"{self.speed_x}", "-"))
-        self.obelix.analog_command(ObelixCommands("ard_y", f"{self.speed_y}", "-"))
+        self.obelix.analog_command(ObelixCommands("ard_runspeed", {"Id": 0, "To": 2, "vX": self.speed_x, "vY": self.speed_y, "vZ": 0}, "-"))
         return {
             "vx": self.speed_x,
             "vy": self.speed_y,
@@ -66,7 +63,7 @@ class ObelixAnalog:
     # Set speeds for focus.
     def set_focus_speed(self, analog_f):
         self.speed_f = get_val_from_analog(analog_f, self.obelix.params.vf1, self.obelix.params.vf2)
-        self.obelix.analog_command(ObelixCommands("ard_f", f"{self.speed_f}", "-"))
+        self.obelix.analog_command(ObelixCommands("ard_runfocus", {"Id": 0, "To": 1, "vX": self.speed_f, "vY": 0, "vZ": 0}, "-"))
         return {
             "vf": self.speed_f
         }

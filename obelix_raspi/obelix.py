@@ -3,6 +3,7 @@ import serial
 import traceback
 import threading
 import time
+import json
 from obelix_tools import *
 from obelix_analog import ObelixAnalog
 from obelix_config import ObelixConfig
@@ -123,8 +124,12 @@ class Obelix:
     # Sends commands to Arduino
     # If option set: awaits response before allows to continue. Times out after 60 seconds.
     def arduino_command(self, cmd, param, await_resp=False):
-        cmd_serial = f"{cmd}:{param}\n"
-        self.ser.write(cmd_serial.encode('utf-8'))
+        if isinstance(param, dict)
+            cmd_serial = json.dumps(param) + "\n"
+            self.ser.write((json.dumps(param) + "\n").encode())
+        else
+            cmd_serial = f"{cmd}:{param}\n"
+            self.ser.write(cmd_serial.encode('utf-8'))
         if await_resp:
             self.cmd_go_next = False
             fired_time = time.time()
