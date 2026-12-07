@@ -14,7 +14,7 @@ Structures and controls all communication with arduino and cameras.
 """
 class Obelix:
     # Serial communication definitions.
-    port = '/dev/ttyACM0'
+    port = '/dev/ttyACM1'
     baudrate = 115200
     timeout = 1.0
 
