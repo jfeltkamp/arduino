@@ -12,7 +12,7 @@
 #include <AsterixConfig.h>
 #include <MotionEngine.h>
 AxisRuntime ax(ALIGN_X_STEP_PIN,ALIGN_X_DIR_PIN,ALIGN_X_ENABLED,ALIGN_X_MAX_SPEED,ALIGN_X_ACCEL);
-AxisRuntime ay(ALIGN_Y_STEP_PIN,ALIGN_Y_DIR_PIN,ALIGN_Y_MAX_SPEED,ALIGN_Y_ACCEL);
+AxisRuntime ay(ALIGN_Y_STEP_PIN,ALIGN_Y_DIR_PIN,ALIGN_Y_ENABLED,ALIGN_Y_MAX_SPEED,ALIGN_Y_ACCEL);
 AxisRuntime az(ALIGN_Z_STEP_PIN,ALIGN_Z_DIR_PIN,ALIGN_Z_ENABLED,ALIGN_Z_MAX_SPEED,ALIGN_Z_ACCEL);
 MotionEngine motion(ax,ay,az);
 uint8_t MotionEngine::controllerTarget(){return DST_ALIGN;}

@@ -167,7 +167,7 @@ bool isOutsideDeadZone(float delta)
 
 void sendPacket(int16_t x, int16_t y, int16_t z)
 {
-  const uint_8 *ziel = (digitalRead(TWEAK) == LOW) ? DST_FOCUS : DST_ALIGN;
+  const int8_t ziel = (digitalRead(TWEAK) == LOW) ? DST_FOCUS : DST_ALIGN;
   EspNowMessage packet = {};
   packet.type     = MSG_RUN_SPEED;
   packet.source   = SRC_JOYSTICK;

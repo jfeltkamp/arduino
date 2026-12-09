@@ -16,8 +16,9 @@
 #include <MotionEngine.h>
 
 AxisRuntime ax(FOCUS_X_STEP_PIN,FOCUS_X_DIR_PIN,FOCUS_X_ENABLED,FOCUS_X_MAX_SPEED,FOCUS_X_ACCEL);
-AxisRuntime ay(FOCUS_Y_STEP_PIN,FOCUS_Y_DIR_PIN,FOCUS_Y_MAX_SPEED,FOCUS_Y_ACCEL);
-AxisRuntime az(FOCUS_Z_STEP_PIN,FOCUS_Z_DIR_PIN,FOCUS_Z_MAX_SPEED,FOCUS_Z_ACCEL);
+AxisRuntime ay(FOCUS_Y_STEP_PIN,FOCUS_Y_DIR_PIN,FOCUS_Y_ENABLED,FOCUS_Y_MAX_SPEED,FOCUS_Y_ACCEL);
+AxisRuntime az(FOCUS_Z_STEP_PIN,FOCUS_Z_DIR_PIN,FOCUS_Z_ENABLED,FOCUS_Z_MAX_SPEED,FOCUS_Z_ACCEL);
+
 MotionEngine motion(ax,ay,az);
 uint8_t MotionEngine::controllerTarget(){return DST_FOCUS;}
 uint8_t MotionEngine::controllerSource(){return SRC_RASPI;}
@@ -181,7 +182,6 @@ void serviceSerial() {
   }
 }
 void setup() {
-  Serial.setTxBufferSize(1024); // verhindert, dass ein größeres Statusobjekt nie in den UART-Puffer passt
   Serial.begin(115200); motion.begin(FOCUS_ENABLE_PIN); beginRadio();
   // OTA bewusst erst nach WLAN-Connect initialisieren; Motorsteuerung/ESP-NOW arbeiten ohne AP.
 }

@@ -1,7 +1,7 @@
 // Gemeinsame Motion-Engine; jede Skizze enthält eine identische lokale Kopie.
 #pragma once
 #include <AccelStepper.h>
-#include "SystemConfig.h"
+#include <AsterixConfig.h>
 
 struct AxisRuntime {
   AccelStepper motor;

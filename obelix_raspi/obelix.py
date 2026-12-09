@@ -15,7 +15,7 @@ Structures and controls all communication with arduino and cameras.
 """
 class Obelix:
     # Serial communication definitions.
-    port = '/dev/ttyACM1'
+    port = '/dev/ttyACM0'
     baudrate = 115200
     timeout = 1.0
 
@@ -72,11 +72,11 @@ class Obelix:
             if self.ser.in_waiting > 0:
                 try:
                     resp = ObelixPayload(self.ser.readline().decode('utf-8').rstrip())
+                    print("Huuuuuaaaaatz")
                     print(resp.status)
                     if resp.status == "success":
+                        print(resp.data)
                         self.params.set_params_from_response(resp.data)
-                        self.arduino_command('ard_lcd', self.params.get_lcd("x"))
-                        self.arduino_command('ard_lcd', self.params.get_lcd("y"))
                         self.cmd_go_next = True
                         self.socketio.emit('update_settings', self.params.get_position())
                 except Exception:
