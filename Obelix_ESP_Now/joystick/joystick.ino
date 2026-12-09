@@ -2,6 +2,7 @@
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include <esp_now.h>
+#include <AsterixConfig.h>
 
 // ---------- Anpassen ----------
 const int PIN_X = 35;
@@ -10,19 +11,7 @@ const int PIN_Z = 32;
 const int TASTER = 27;
 const int TWEAK = 26;
 
-// MAC-Adresse des empfangenden ESP32.
-uint8_t macA[] = { 0xE4, 0xB0, 0x63, 0xAD, 0xCA, 0xB4 };
-//  CAMERA: Arduino Nano ESP32 20:6E:F1:32:4E:AC
-uint8_t macB[] = { 0x20, 0x6E, 0xF1, 0x32, 0x4E, 0xAC };
-
-const uint8_t ESP_ID = 3;
-
-// Beide ESP32 müssen denselben Kanal verwenden.
-// Falls kein WLAN-Netzwerk beteiligt ist, müssen beide Geräte
-// passend auf denselben Kanal eingestellt sein.
-const uint8_t WIFI_CHANNEL = 1;
-// Alle drei Boards müssen denselben WLAN-Kanal verwenden.
-constexpr uint8_t ESPNOW_CHANNEL = WIFI_CHANNEL;
+uint32_t sequence_count = 0;
 
 // ---------- Kalibrierung und Signalverarbeitung ----------
 const int CALIBRATION_SAMPLES = 200;
@@ -46,18 +35,6 @@ const unsigned long SEND_INTERVAL_MS = 200;
 // Nur wenn ein Wert sich um mindestens 3 ändert,
 // übernehmen wir den neuen Wert.
 const int MIN_CHANGE = 3;
-
-// ---------- Datenformat ----------
-struct __attribute__((packed)) ControlPacket
-{
-  uint8_t Id;
-  uint8_t To;
-  int16_t vX;
-  int16_t vY;
-  int16_t vZ;
-};
-
-ControlPacket packet;
 
 // ---------- Zustand ----------
 float centerX = 0.0f;
@@ -83,7 +60,7 @@ unsigned long lastSendTime = 0;
 bool addPeer(const uint8_t *mac) {
   esp_now_peer_info_t peer = {};
   memcpy(peer.peer_addr, mac, 6);
-  peer.channel = ESPNOW_CHANNEL;
+  peer.channel = SYSTEM_WIFI_CHANNEL;
   peer.encrypt = false;
 
   return esp_now_add_peer(&peer) == ESP_OK;
@@ -190,14 +167,19 @@ bool isOutsideDeadZone(float delta)
 
 void sendPacket(int16_t x, int16_t y, int16_t z)
 {
-  packet.Id = ESP_ID;
-  packet.To = (digitalRead(TWEAK) == LOW) ? 1 : 2;
-  packet.vX = x;
-  packet.vY = y;
-  packet.vZ = z;
+  const uint_8 *ziel = (digitalRead(TWEAK) == LOW) ? DST_FOCUS : DST_ALIGN;
+  EspNowMessage packet = {};
+  packet.type     = MSG_RUN_SPEED;
+  packet.source   = SRC_JOYSTICK;
+  packet.target   = ziel;
+  packet.flags    = AXIS_X | AXIS_Y | AXIS_Z; // immer alle Achsen, auch mit 0
+  packet.sequence = sequence_count++;
+  packet.x = x;
+  packet.y = y;
+  packet.z = z;
 
   // INPUT_PULLUP: LOW bedeutet, dass der Schalter nach GND geschlossen ist.
-  const uint8_t *zielMac = (digitalRead(TWEAK) == LOW) ? macA : macB;
+  const uint8_t *zielMac = (ziel == DST_ALIGN) ? MAC_ALIGN : MAC_FOCUS;
 
   esp_err_t result = esp_now_send(
     zielMac,
@@ -211,14 +193,6 @@ void sendPacket(int16_t x, int16_t y, int16_t z)
 
   Serial.print("Sendestatus: ");
   Serial.print(result == ESP_OK ? "ESP-NOW OK" : "Fehler");
-  Serial.print(" | Id=");
-  Serial.print(packet.Id);
-  Serial.print(" vX=");
-  Serial.print(packet.vX);
-  Serial.print(" vY=");
-  Serial.print(packet.vY);
-  Serial.print(" vZ=");
-  Serial.println(packet.vZ);
   if (digitalRead(TASTER) == LOW) {
     Serial.print("Taster gedrückt, ");
   } else {
@@ -249,7 +223,7 @@ void setup()
 
   WiFi.mode(WIFI_STA);
   // ESP-NOW-Kanal festlegen
-  esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+  esp_wifi_set_channel(SYSTEM_WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
   
   delay(1000);
   Serial.print("Sender-MAC: ");
@@ -260,11 +234,11 @@ void setup()
     return;
   }
 
-  if (!addPeer(macA)) {
+  if (!addPeer(MAC_ALIGN)) {
     Serial.println("Fehler: Peer A konnte nicht hinzugefügt werden.");
   }
 
-  if (!addPeer(macB)) {
+  if (!addPeer(MAC_FOCUS)) {
     Serial.println("Fehler: Peer B konnte nicht hinzugefügt werden.");
   }
 }
