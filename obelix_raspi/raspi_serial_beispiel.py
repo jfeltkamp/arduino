@@ -79,19 +79,19 @@ class FokusClient:
 
 def main() -> int:
     # Port ggf. anpassen: /dev/ttyACM0 oder /dev/ttyUSB0.
-    port = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyACM0"
+    port = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyACM1"
     client = FokusClient(port)
     if not client.open():
         return 1
     try:
         client.send({"cmd": "status"})
         # Beispiel: langsame Fahrt der Fokus-X-Achse; Nullwert stoppt explizit.
-        client.send({"cmd": "runspeed", "to": "focus", "x": 64})
+        client.send({"cmd": "runspeed", "to": "focus", "x": 164})
         time.sleep(0.5)
         client.send({"cmd": "runspeed", "to": "focus", "x": 0})
         # Weitere Beispiele (auskommentiert):
         # client.send({"cmd": "goto", "to": "focus", "x": 1200})
-        # client.send({"cmd": "adjust", "to": "align", "axis": "y", "steps": 20})
+        client.send({"cmd": "adjust", "to": "align", "axis": "y", "steps": 500})
         # client.send({"cmd": "setpos", "to": "focus", "x": 0})
         while True:
             time.sleep(1)
