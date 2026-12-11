@@ -5,7 +5,7 @@ class ObelixSerialConverter:
         self.obelix = obelix
 
     def command(self, ard_cmd, params) -> dict:
-        print(f"Params ---> {params}")
+        print(f"Params ---> {ard_cmd} -> {params}")
         values = [int(v) for v in params.split(":") if v != ""]
 
         match ard_cmd.lower():
