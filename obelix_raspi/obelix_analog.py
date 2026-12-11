@@ -25,7 +25,7 @@ class ObelixAnalog:
 
     # Enable Arduino steppers.
     def enable(self):
-        enable_cmd = ObelixCommands("ard_enable", "on","-")
+        enable_cmd = ObelixCommands("ard_enable", "1","-")
         if self.obelix.analog_command(enable_cmd):
             print('Try to enable motor drivers.')
         else:
@@ -35,7 +35,7 @@ class ObelixAnalog:
     # Disable Arduino steppers.
     def disable(self):
         print('Try to disable motor drivers')
-        self.obelix.command_list_push(ObelixCommands("ard_enable", "off","-"))
+        self.obelix.command_list_push(ObelixCommands("ard_enable", "0","-"))
 
     # Danger stop for all steppers.
     def danger_stop(self):
