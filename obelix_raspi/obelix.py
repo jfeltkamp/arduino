@@ -36,7 +36,7 @@ class Obelix:
         self.socketio = socketio
         self.cmd_go_next = True
         self.serial = ObelixSerialClient(self, self.config.get('serial.port', '/dev/ttyACM0'), self.config.get('serial.baudrate', 115200))
-        self.serial.open():
+        self.serial.open()
 
     def __del__(self):
         self.listener_runs = False
