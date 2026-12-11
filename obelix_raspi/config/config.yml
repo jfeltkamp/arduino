@@ -7,3 +7,6 @@ camera:
     step_height: 2200
 paths:
   image_path: "/home/admin/OBELIX/"
+serial:
+  port: '/dev/ttyACM0'
+  baudrate: 115200

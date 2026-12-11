@@ -7,9 +7,11 @@ import time
 import sys
 import serial
 from serial import SerialException
+from obelix_config import ObelixConfig
 
-class FokusClient:
-    def __init__(self, port: str, baudrate: int = 115200):
+class ObelixSerialClient:
+    def __init__(self, commander,  port, baudrate):
+        self.commander = commander
         self.port = port
         self.baudrate = baudrate
         self._ser = None
@@ -20,7 +22,7 @@ class FokusClient:
     def open(self) -> bool:
         """Port öffnen; bei fehlendem USB-Gerät ohne Absturz zurückkehren."""
         try:
-            self._ser = serial.Serial(self.port, self.baudrate, timeout=0.25, write_timeout=1)
+            self._ser = serial.Serial(self.port, self.baudrate, timeout=0.5, write_timeout=1)
             self._stop.clear()
             self._reader = threading.Thread(target=self._read_loop, name="serial-status", daemon=True)
             self._reader.start()
@@ -57,7 +59,7 @@ class FokusClient:
                 text = raw.decode("utf-8", errors="replace").strip()
                 try:
                     obj = json.loads(text)
-                    print(json.dumps(obj, ensure_ascii=False))
+                    self.commander.update_settings(json.dumps(obj, ensure_ascii=False))
                 except json.JSONDecodeError:
                     print(f"Nicht-JSON von Steuerung: {text}")
             except (SerialException, OSError) as exc:
@@ -80,11 +82,10 @@ class FokusClient:
 def main() -> int:
     # Port ggf. anpassen: /dev/ttyACM0 oder /dev/ttyUSB0.
     port = sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyACM1"
-    client = FokusClient(port)
+    client = ObelixSerialClient(port, 115200)
     if not client.open():
         return 1
     try:
-        client.send({"cmd": "status"})
         # Beispiel: langsame Fahrt der Fokus-X-Achse; Nullwert stoppt explizit.
         client.send({"cmd": "runspeed", "to": "focus", "x": 164})
         time.sleep(0.5)

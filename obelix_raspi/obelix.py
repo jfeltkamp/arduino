@@ -9,20 +9,18 @@ from obelix_analog import ObelixAnalog
 from obelix_config import ObelixConfig
 from obelix_camera import ObelixCamera
 from obelix_navigation import ObelixNavigation
+from obelix_serial_client import ObelixSerialClient
+from obelix_serial_converter import ObelixSerialConverter
 
 """
 Structures and controls all communication with arduino and cameras.
 """
 class Obelix:
-    # Serial communication definitions.
-    port = '/dev/ttyACM1'
-    baudrate = 115200
-    timeout = 1.0
 
     listener_runs = False
     params = ObelixParams()
-    ser_listener = None
     cmd_listener = None
+    serial_connected = True
 
     command_list = []
 
@@ -33,57 +31,37 @@ class Obelix:
         self.camera = ObelixCamera(self, image_path)
         self.analog = ObelixAnalog(self)
         self.navigation = ObelixNavigation(self)
+        self.convert = ObelixSerialConverter(self)
         self.camera.start_stream()
         self.socketio = socketio
         self.cmd_go_next = True
-        while True:
-            try:
-                self.ser = serial.Serial(self.port, self.baudrate, timeout=self.timeout)
-                time.sleep(3)
-                self.ser.reset_input_buffer()
-                print("Obelix: Serial connection OK.")
-                break
-            except serial.SerialException:
-                print("Obelix: Could not connect to serial.")
-                time.sleep(1)
+        self.serial = ObelixSerialClient(self, self.config.get('serial.port', '/dev/ttyACM0'), self.config.get('serial.baudrate', 115200))
+        self.serial.open():
 
     def __del__(self):
-        self.ser.close()
         self.listener_runs = False
-        self.ser_listener.join()
         self.cmd_listener.join()
         del self.params
+        del self.serial
+        del self.convert
         print("Obelix: Service closed.")
 
     # Start ser_listener daemon.
     def run_listener(self):
         self.listener_runs = True
-        self.ser_listener = threading.Thread(target=self.serial_read_listener)
-        self.ser_listener.start()
         self.cmd_listener = threading.Thread(target=self.command_list_listener)
         self.cmd_listener.start()
         print("Obelix: Listeners running.")
 
-    # Serial read listener (daemon).
-    # Runs in infinite loop. Listens to incoming serial messages from Arduino.
-    def serial_read_listener(self):
-        while self.listener_runs:
-            time.sleep(0.1)
-            if self.ser.in_waiting > 0:
-                try:
-                    print("Huuuuuaaaaatz")
-                    resp = ObelixPayload(self.ser.readline().decode('utf-8').rstrip())
-                    print(resp.status)
-                    if resp.status == "success":
-                        print(resp.data)
-                        self.params.set_params_from_response(resp.data)
-                        self.cmd_go_next = True
-                        self.socketio.emit('update_settings', self.params.get_position())
-                except Exception:
-                    self.cmd_go_next = True
-                    traceback.print_exc()
-                    print("Obelix response could not be decoded.")
-                
+    def update_settings(self, data):
+        if isinstance(data, dict):
+            converted = self.convert.response(data)
+            self.params.set_params_from_response(converted)
+            self.socketio.emit('update_settings', self.params.get_position())
+
+    def unblockCommandList(self):
+        self.cmd_go_next = True
+
     # Command list listener (daemon).
     # Runs in infinite loop. Listens to incoming commands in the command list.
     def command_list_listener(self):
@@ -112,10 +90,7 @@ class Obelix:
     def command(self, command):
         if isinstance(command, ObelixCommands):
             if command.cmd.startswith("ard_"):
-                if isinstance(command.params, dict):
-                    self.arduino_command(command.cmd, command.params, (command.options.find('await') != -1))
-                else:
-                    self.arduino_command(command.cmd, command.params + ':' + command.options, (command.options.find('await') != -1))
+                self.arduino_command(command.cmd, command.params + ':' + command.options, (command.options.find('await') != -1))
             elif command.cmd.startswith("cam_"):
                 self.camera_command(command.cmd, command.params, command.options)
             else:
@@ -127,12 +102,10 @@ class Obelix:
     # Sends commands to Arduino
     # If option set: awaits response before allows to continue. Times out after 60 seconds.
     def arduino_command(self, cmd, param, await_resp=False):
-        if isinstance(param, dict):
-            cmd_serial = json.dumps(param) + "\n"
-            self.ser.write((json.dumps(param) + "\n").encode())
-        else:
-            cmd_serial = f"{cmd}:{param}\n"
-            self.ser.write(cmd_serial.encode('utf-8'))
+        cmd_converted = self.convert.command(cmd, param)
+        if not isinstance(cmd_converted, dict):
+            return 1
+        self.serial.send(cmd_converted)
         if await_resp:
             self.cmd_go_next = False
             fired_time = time.time()
