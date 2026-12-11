@@ -103,6 +103,7 @@ class Obelix:
     # If option set: awaits response before allows to continue. Times out after 60 seconds.
     def arduino_command(self, cmd, param, await_resp=False):
         cmd_converted = self.convert.command(cmd, param)
+        print(cmd_converted)
         if not isinstance(cmd_converted, dict):
             return 1
         self.serial.send(cmd_converted)
