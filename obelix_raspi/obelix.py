@@ -90,7 +90,7 @@ class Obelix:
     def command(self, command):
         if isinstance(command, ObelixCommands):
             if command.cmd.startswith("ard_"):
-                self.arduino_command(command.cmd, command.params + ':' + command.options, (command.options.find('await') != -1))
+                self.arduino_command(command.cmd, command.params, (command.options.find('await') != -1))
             elif command.cmd.startswith("cam_"):
                 self.camera_command(command.cmd, command.params, command.options)
             else:
