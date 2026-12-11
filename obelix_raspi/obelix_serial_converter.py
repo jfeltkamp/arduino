@@ -5,7 +5,7 @@ class ObelixSerialConverter:
         self.obelix = obelix
 
     def command(self, ard_cmd, params) -> dict:
-        # "100:200:50" -> [100, 200, 50]
+        print(f"Params ---> {params}")
         values = [int(v) for v in params.split(":") if v != ""]
 
         match ard_cmd.lower():
@@ -54,15 +54,15 @@ class ObelixSerialConverter:
                 return {
                     "to": "align",
                     "cmd": "runspeed",
-                    "x": values[0],
-                    "y": values[1],
+                    "x": values[0] - 512,
+                    "y": values[1] - 512,
                 }
             case "ard_f":
                 # Erwartet: x-position
                 return {
                     "to": "focus",
                     "cmd": "runspeed",
-                    "x": values[0],
+                    "x": values[0] - 512,,
                 }
 
             case _:
