@@ -62,7 +62,7 @@ class ObelixSerialConverter:
                 return {
                     "to": "focus",
                     "cmd": "runspeed",
-                    "x": values[0] - 512,,
+                    "x": values[0] - 512,
                 }
 
             case _:
