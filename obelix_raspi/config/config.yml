@@ -8,5 +8,5 @@ camera:
 paths:
   image_path: "/home/admin/OBELIX/"
 serial:
-  port: '/dev/ttyACM0'
+  port: '/dev/serial/by-id/usb-Arduino_Nano_ESP32_E4B063ADCAB4-if01'
   baudrate: 115200
