@@ -6,11 +6,9 @@ from obelix_tools import ObelixCommands
     
     @return (-max_v <= n <= -min_v) OR (min_v <= n <= max_v). 
 """
-def get_val_from_analog(analog, min_v, max_v, invert=False):
+def get_val_from_analog(analog, invert=False):
     analog_int = int(analog)
-    val = round(max_v * (analog_int - 511.5) / 511.5)
-    if abs(val) < min_v:
-        return 0
+    val = analog_int - 512
     if invert:
         return -val
     return val
@@ -52,8 +50,8 @@ class ObelixAnalog:
 
     # Fire command RUN SPEED for axis.
     def set_axis_speed(self, analog_x, analog_y):
-        self.speed_x = get_val_from_analog(analog_x, self.obelix.params.va1, self.obelix.params.va2)
-        self.speed_y = get_val_from_analog(analog_y, self.obelix.params.va1, self.obelix.params.va2, True)
+        self.speed_x = get_val_from_analog(analog_x)
+        self.speed_y = get_val_from_analog(analog_y, True)
         self.obelix.analog_command(ObelixCommands("ard_runspeed", f"{self.speed_x}:{self.speed_y}", "-"))
         return {
             "vx": self.speed_x,
@@ -62,7 +60,7 @@ class ObelixAnalog:
 
     # Set speeds for focus.
     def set_focus_speed(self, analog_f):
-        self.speed_f = get_val_from_analog(analog_f, self.obelix.params.vf1, self.obelix.params.vf2)
+        self.speed_f = get_val_from_analog(analog_f)
         self.obelix.analog_command(ObelixCommands("ard_f", f"{self.speed_f}", "-"))
         return {
             "vf": self.speed_f
