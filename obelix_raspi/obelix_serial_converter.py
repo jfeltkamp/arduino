@@ -54,15 +54,15 @@ class ObelixSerialConverter:
                 return {
                     "to": "align",
                     "cmd": "runspeed",
-                    "x": values[0] - 512,
-                    "y": values[1] - 512,
+                    "x": values[0],
+                    "y": values[1],
                 }
             case "ard_f":
                 # Erwartet: x-position
                 return {
                     "to": "focus",
                     "cmd": "runspeed",
-                    "x": values[0] - 512,
+                    "x": values[0],
                 }
 
             case _:
