@@ -58,7 +58,6 @@ class ObelixSerialClient:
                     continue
                 text = raw.decode("utf-8", errors="replace").strip()
                 try:
-                    print(f"JSON von Steuerung: {text}")
                     obj = json.loads(text)
                     self.commander.update_settings(json.dumps(obj, ensure_ascii=False))
                 except json.JSONDecodeError:
