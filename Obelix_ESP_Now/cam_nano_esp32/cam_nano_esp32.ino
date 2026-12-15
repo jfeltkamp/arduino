@@ -1,196 +1,491 @@
 /*
- * Fokussteuerung.ino — Nano ESP32: Raspberry-Pi-USB-JSON-Gateway + Motorsteuerung
- * Getestete Zielbasis: esp32 core 2.0.18-arduino.5 (ESP-IDF 4.4)
- * Bibliotheken: AccelStepper, ArduinoJson 7; ESP32-Core: WiFi, ArduinoOTA, esp_now.
- * ESP-NOW RX verwendet absichtlich die IDF-4.4-Signatur.
+ * Fokussteuerung.ino
+ * ------------------------------------------------------------
+ * Arduino Nano ESP32 – Gateway zum Raspberry Pi + eigene Motorsteuerung
+ * Core: esp32 2.0.18-arduino.5 (ESP-IDF 4.4)
+ * Libraries: AccelStepper, ArduinoJson 7
+ *
+ * Funktion:
+ *  - empfängt JSON-Befehle vom Raspi über USB-Serial (eine Zeile = ein Befehl)
+ *  - führt Befehle für die Fokussteuerung selbst aus
+ *  - leitet Befehle für die Ausrichtungssteuerung per ESP-NOW weiter
+ *  - empfängt Joystick-Befehle per ESP-NOW
+ *  - sammelt die Statusdaten beider Steuerungen und meldet sie dem Raspi
+ *
+ * Kein WLAN-Router, kein OTA: Alle Geräte funken fest auf
+ * SYSTEM_WIFI_CHANNEL. Updates erfolgen per USB.
  */
+
 #include <WiFi.h>
-#include <ArduinoOTA.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include <ArduinoJson.h>
 #include <string.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
+
 #include <AsterixConfig.h>
 #include <MotionEngine.h>
 
-AxisRuntime ax(FOCUS_X_STEP_PIN,FOCUS_X_DIR_PIN,FOCUS_X_ENABLED,FOCUS_X_MAX_SPEED,FOCUS_X_ACCEL);
-AxisRuntime ay(FOCUS_Y_STEP_PIN,FOCUS_Y_DIR_PIN,FOCUS_Y_ENABLED,FOCUS_Y_MAX_SPEED,FOCUS_Y_ACCEL);
-AxisRuntime az(FOCUS_Z_STEP_PIN,FOCUS_Z_DIR_PIN,FOCUS_Z_ENABLED,FOCUS_Z_MAX_SPEED,FOCUS_Z_ACCEL);
+// Debug-Zähler alle 5 s als JSON {"type":"debug",...} senden (false = aus)
+#define DEBUG_AUSGABE true
 
-MotionEngine motion(ax,ay,az);
-uint8_t MotionEngine::controllerTarget(){return DST_FOCUS;}
-uint8_t MotionEngine::controllerSource(){return SRC_RASPI;}
-static QueueHandle_t rxQueue;
-static uint32_t sequenceNo=1, lastWifiAttempt=0, lastStatus=0, alignReceivedAt=0;
-static bool wasMoving=false, alignValid=false;
-static EspNowMessage alignStatus={};
-static char lineBuffer[SERIAL_LINE_MAX]; static size_t lineLength=0; static bool discardLine=false;
-static char txPending[640]; static size_t txLength=0,txOffset=0;
-void queueSerialLine(const char *text,size_t length) {
-  // Ein ausstehender Datensatz wird nicht überschrieben; neue Meldungen können verworfen werden.
-  if(length+1>sizeof(txPending)) return;
-  if(txOffset<txLength) {
-    // Kompakte Latest-Value-Politik: Status ersetzt bei vollem TX-Puffer älteren Status.
-    if(txOffset==0 && length>=15 && memcmp(text,"{\"type\":\"status\"",15)==0) { txLength=0; }
-    else return;
+
+// ============================================================
+//  Achsen und Bewegungssteuerung
+// ============================================================
+
+AxisRuntime achseX(FOCUS_X_STEP_PIN, FOCUS_X_DIR_PIN, FOCUS_X_ENABLED,
+                   FOCUS_X_MAX_SPEED, FOCUS_X_ACCEL);
+
+AxisRuntime achseY(FOCUS_Y_STEP_PIN, FOCUS_Y_DIR_PIN, FOCUS_Y_ENABLED,
+                   FOCUS_Y_MAX_SPEED, FOCUS_Y_ACCEL);
+
+AxisRuntime achseZ(FOCUS_Z_STEP_PIN, FOCUS_Z_DIR_PIN, FOCUS_Z_ENABLED,
+                   FOCUS_Z_MAX_SPEED, FOCUS_Z_ACCEL);
+
+MotionEngine motion(achseX, achseY, achseZ);
+
+uint8_t MotionEngine::controllerTarget() { return DST_FOCUS; }
+uint8_t MotionEngine::controllerSource() { return SRC_RASPI; }
+
+
+// ============================================================
+//  Globale Variablen
+// ============================================================
+
+// Warteschlange: ESP-NOW-Callback -> loop()
+static QueueHandle_t empfangsQueue = nullptr;
+
+static uint32_t laufendeNummer   = 1;   // Sequenznummer für Nachrichten
+static uint32_t letzteStatusZeit = 0;
+static bool     warInBewegung    = false;
+
+// Letzter Status der Ausrichtungssteuerung
+static EspNowMessage ausrichtungStatus      = {};
+static bool          ausrichtungStatusGueltig = false;
+static uint32_t      ausrichtungStatusZeit  = 0;
+
+// Empfangspuffer für eine Zeile vom Raspi
+static char   zeilenPuffer[SERIAL_LINE_MAX];
+static size_t zeilenLaenge     = 0;
+static bool   zeileVerwerfen   = false;   // Zeile war zu lang
+
+// Sendepuffer für eine Zeile an den Raspi
+static char   sendePuffer[640];
+static size_t sendeLaenge  = 0;
+static size_t sendeOffset  = 0;
+
+// Debug-Zähler (volatile: werden in Callbacks verändert)
+static volatile uint32_t anzahlEmpfangen     = 0;
+static volatile uint32_t anzahlFalscheLaenge = 0;
+static volatile uint32_t anzahlSendeFehler   = 0;
+
+
+// ============================================================
+//  Serielle Ausgabe an den Raspi (nicht blockierend)
+// ============================================================
+
+// Legt eine Zeile in den Sendepuffer.
+// Ist der Puffer noch belegt, darf nur eine neue Statusmeldung
+// eine noch nicht begonnene alte Statusmeldung ersetzen.
+void zeileAnRaspiVormerken(const char *text, size_t laenge) {
+  if (laenge + 1 > sizeof(sendePuffer)) return;   // zu lang
+
+  bool pufferBelegt = (sendeOffset < sendeLaenge);
+  if (pufferBelegt) {
+    bool nochNichtBegonnen = (sendeOffset == 0);
+    bool istStatus = (laenge >= 15 &&
+                      memcmp(text, "{\"type\":\"status\"", 15) == 0);
+    if (!(nochNichtBegonnen && istStatus)) return;  // verwerfen
   }
-  memcpy(txPending,text,length); txPending[length]='\n'; txLength=length+1; txOffset=0;
-}
-void serviceSerialOutput() {
-  if(txOffset>=txLength) return;
-  int room=Serial.availableForWrite(); if(room<=0)return;
-  size_t count=txLength-txOffset; if(count>(size_t)room)count=(size_t)room;
-  size_t sent=Serial.write((const uint8_t*)txPending+txOffset,count); txOffset+=sent;
-  if(txOffset>=txLength) txOffset=txLength=0;
+
+  memcpy(sendePuffer, text, laenge);
+  sendePuffer[laenge] = '\n';
+  sendeLaenge = laenge + 1;
+  sendeOffset = 0;
 }
 
-// Callback nur validieren/kopieren; Motor-/JSON-/Serial-Arbeit bleibt im loop().
-void onEspNowReceive(const uint8_t *mac,const uint8_t *data,int len) {
-  (void)mac; if(len!=(int)sizeof(EspNowMessage)) return;
-  EspNowMessage m; memcpy(&m,data,sizeof(m));
-  if(rxQueue) xQueueSend(rxQueue,&m,0);
+// Schreibt so viel vom Sendepuffer, wie gerade hineinpasst.
+void serielleAusgabeBedienen() {
+  if (sendeOffset >= sendeLaenge) return;   // nichts zu tun
+
+  int platz = Serial.availableForWrite();
+  if (platz <= 0) return;
+
+  size_t rest = sendeLaenge - sendeOffset;
+  if (rest > (size_t)platz) rest = (size_t)platz;
+
+  sendeOffset += Serial.write((const uint8_t *)sendePuffer + sendeOffset, rest);
+
+  if (sendeOffset >= sendeLaenge) {
+    sendeOffset = 0;
+    sendeLaenge = 0;
+  }
 }
 
-bool sendEsp(const uint8_t *mac,const EspNowMessage &m) {
-  return esp_now_send(mac,(const uint8_t*)&m,sizeof(m))==ESP_OK;
+void fehlerAnRaspi(const char *grund) {
+  JsonDocument doc;
+  doc["type"]  = "error";
+  doc["error"] = grund;
+
+  char text[160];
+  size_t n = serializeJson(doc, text, sizeof(text));
+  if (n > 0) zeileAnRaspiVormerken(text, n);
 }
-void ensurePeer(const uint8_t *mac) {
-  if(esp_now_is_peer_exist(mac)) return;
-  esp_now_peer_info_t peer={}; memcpy(peer.peer_addr,mac,6); peer.channel=0; // aktueller Funkkanal
-  peer.encrypt=false; esp_now_add_peer(&peer);
-}
-void beginRadio() {
-  WiFi.mode(WIFI_STA); WiFi.setSleep(false);
-  esp_wifi_set_channel(SYSTEM_WIFI_CHANNEL,WIFI_SECOND_CHAN_NONE);
-  if(esp_now_init()==ESP_OK) {
-    rxQueue=xQueueCreate(ESP_NOW_QUEUE_DEPTH,sizeof(EspNowMessage));
-    esp_now_register_recv_cb(onEspNowReceive); ensurePeer(MAC_ALIGN); ensurePeer(MAC_JOYSTICK);
+
+
+// ============================================================
+//  ESP-NOW
+// ============================================================
+
+// Callback beim Empfang: nur prüfen und in die Queue kopieren.
+// Die eigentliche Verarbeitung passiert in loop().
+void beiEspNowEmpfang(const uint8_t *mac, const uint8_t *daten, int laenge) {
+  (void)mac;
+  if (laenge != (int)sizeof(EspNowMessage)) {
+    anzahlFalscheLaenge++;
+    return;
   }
-  lastWifiAttempt=millis()-15000;
-}
-void serviceWifi(uint32_t now) {
-  if(WiFi.status()!=WL_CONNECTED && (uint32_t)(now-lastWifiAttempt)>=15000) {
-    lastWifiAttempt=now; WiFi.begin(SYSTEM_WIFI_SSID,SYSTEM_WIFI_PASSWORD); // asynchron, kein Warten
+  anzahlEmpfangen++;
+
+  EspNowMessage nachricht;
+  memcpy(&nachricht, daten, sizeof(nachricht));
+  if (empfangsQueue != nullptr) {
+    xQueueSend(empfangsQueue, &nachricht, 0);
   }
-  // Bei erfolgreichem STA-Beitritt den AP-Kanal nutzen; AP muss dafür fest konfiguriert sein.
-  if(WiFi.status()==WL_CONNECTED) {
-    uint8_t primary=0; wifi_second_chan_t second;
-    if(esp_wifi_get_channel(&primary,&second)==ESP_OK && primary!=0) {
-      // ESP-NOW peers mit channel=0 folgen dem aktuellen Radio-Kanal.
+}
+
+// Callback nach dem Senden: Hat der Empfänger bestätigt?
+void beiEspNowGesendet(const uint8_t *mac, esp_now_send_status_t status) {
+  (void)mac;
+  if (status != ESP_NOW_SEND_SUCCESS) anzahlSendeFehler++;
+}
+
+void partnerHinzufuegen(const uint8_t *mac) {
+  if (esp_now_is_peer_exist(mac)) return;
+
+  esp_now_peer_info_t partner = {};
+  memcpy(partner.peer_addr, mac, 6);
+  partner.channel = 0;        // 0 = aktueller Kanal (SYSTEM_WIFI_CHANNEL)
+  partner.encrypt = false;
+  esp_now_add_peer(&partner);
+}
+
+bool anAusrichtungSenden(const EspNowMessage &nachricht) {
+  partnerHinzufuegen(MAC_ALIGN);
+  return esp_now_send(MAC_ALIGN, (const uint8_t *)&nachricht,
+                      sizeof(nachricht)) == ESP_OK;
+}
+
+// Funk starten: nur Station-Modus, KEINE Router-Verbindung,
+// Kanal fest einstellen.
+void funkStarten() {
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect();
+  WiFi.setSleep(false);
+  esp_wifi_set_channel(SYSTEM_WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
+
+  if (esp_now_init() != ESP_OK) {
+    fehlerAnRaspi("esp_now_init fehlgeschlagen");
+    return;
+  }
+
+  empfangsQueue = xQueueCreate(ESP_NOW_QUEUE_DEPTH, sizeof(EspNowMessage));
+  esp_now_register_recv_cb(beiEspNowEmpfang);
+  esp_now_register_send_cb(beiEspNowGesendet);
+
+  partnerHinzufuegen(MAC_ALIGN);
+  partnerHinzufuegen(MAC_JOYSTICK);
+}
+
+
+// ============================================================
+//  Statusmeldung an den Raspi
+// ============================================================
+
+// Schreibt Position und Geschwindigkeit einer Achse ins JSON-Objekt.
+void achseEintragen(JsonObject ziel, const char *name,
+                    const EspNowMessage &m, int achse) {
+  JsonObject a = ziel[name].to<JsonObject>();
+  if (achse == 0)      { a["pos"] = m.posX; a["speed"] = m.speedX; }
+  else if (achse == 1) { a["pos"] = m.posY; a["speed"] = m.speedY; }
+  else                 { a["pos"] = m.posZ; a["speed"] = m.speedZ; }
+}
+
+// Kombinierter Status: eigene Achsen + zuletzt bekannte Ausrichtung
+void statusAnRaspi() {
+  JsonDocument doc;
+  doc["type"] = "status";
+
+  // --- Fokussteuerung (eigene Daten) ---
+  EspNowMessage fokus = motion.status(DST_FOCUS, laufendeNummer++);
+  JsonObject fo = doc["focus"].to<JsonObject>();
+  if (FOCUS_X_ENABLED) achseEintragen(fo, "x", fokus, 0);
+  if (FOCUS_Y_ENABLED) achseEintragen(fo, "y", fokus, 1);
+  if (FOCUS_Z_ENABLED) achseEintragen(fo, "z", fokus, 2);
+  fo["moving"] = fokus.moving;
+  fo["mode"]   = fokus.mode;
+
+  // --- Ausrichtungssteuerung (letzte empfangene Daten) ---
+  JsonObject al = doc["align"].to<JsonObject>();
+  if (ausrichtungStatusGueltig) {
+    if (ausrichtungStatus.flags & AXIS_X) achseEintragen(al, "x", ausrichtungStatus, 0);
+    if (ausrichtungStatus.flags & AXIS_Y) achseEintragen(al, "y", ausrichtungStatus, 1);
+    if (ausrichtungStatus.flags & AXIS_Z) achseEintragen(al, "z", ausrichtungStatus, 2);
+    al["moving"] = ausrichtungStatus.moving;
+    al["mode"]   = ausrichtungStatus.mode;
+    al["age_ms"] = (uint32_t)(millis() - ausrichtungStatusZeit);  // Alter der Daten
+  } else {
+    al["moving"] = false;
+    al["mode"]   = MODE_IDLE;
+    al["age_ms"] = -1;          // noch nie Daten empfangen
+  }
+
+  char text[640];
+  size_t n = serializeJson(doc, text, sizeof(text));
+  if (n > 0) zeileAnRaspiVormerken(text, n);
+}
+
+
+// ============================================================
+//  Empfangene ESP-NOW-Nachrichten verarbeiten
+// ============================================================
+
+void espNowNachrichtenVerarbeiten() {
+  if (empfangsQueue == nullptr) return;
+
+  EspNowMessage m;
+  while (xQueueReceive(empfangsQueue, &m, 0) == pdTRUE) {
+
+    bool istAusrichtungsStatus = (m.type   == MSG_STATUS &&
+                                  m.source == SRC_RASPI  &&
+                                  m.target == DST_ALIGN);
+    bool istBefehlFuerMich     = (m.target == DST_FOCUS &&
+                                  m.type   != MSG_STATUS);
+
+    if (istAusrichtungsStatus) {
+      ausrichtungStatus        = m;
+      ausrichtungStatusZeit    = millis();
+      ausrichtungStatusGueltig = true;
+      // Bewegt sich die Ausrichtung, sofort kombinierten Status senden
+      if (m.moving) statusAnRaspi();
+    }
+    else if (istBefehlFuerMich) {
+      motion.accept(m, millis());      // z.B. Joystick
     }
   }
 }
-void beginOta() {
-  ArduinoOTA.setHostname(FOCUS_OTA_HOSTNAME); ArduinoOTA.setPassword(OTA_PASSWORD);
-  ArduinoOTA.onStart([](){ motion.stopAll(); });
-  ArduinoOTA.begin(); // wenn Wi-Fi nicht da ist, OTA startet nach erneutem begin() in serviceOta()
-}
-static bool otaStarted=false;
-void serviceOta() {
-  if(WiFi.status()==WL_CONNECTED && !otaStarted) { beginOta(); otaStarted=true; }
-  if(otaStarted) ArduinoOTA.handle();
+
+
+// ============================================================
+//  JSON-Befehle vom Raspi auswerten
+// ============================================================
+
+// Liest eine Ganzzahl und prüft den erlaubten Bereich.
+bool ganzzahlLesen(JsonVariantConst wert, int32_t &ergebnis,
+                   int32_t minimum, int32_t maximum) {
+  if (wert.isNull()) return false;
+  if (!(wert.is<int64_t>() || wert.is<int32_t>())) return false;
+
+  int64_t zahl = wert.as<int64_t>();
+  if (zahl < minimum || zahl > maximum) return false;
+
+  ergebnis = (int32_t)zahl;
+  return true;
 }
 
-bool getInt(JsonVariantConst v,int32_t &out,int32_t lo,int32_t hi) {
-  if(v.isNull() || !(v.is<int64_t>() || v.is<int32_t>())) return false;
-  int64_t n=v.as<int64_t>(); if(n<lo || n>hi) return false; out=(int32_t)n; return true;
+// Befehl "adjust": genau eine Achse, Feld "steps"
+bool adjustFelderLesen(JsonObjectConst root, EspNowMessage &m) {
+  const char *achse = root["axis"] | "";
+  int32_t schritte;
+  if (!ganzzahlLesen(root["steps"], schritte, -1000, 1000)) return false;
+
+  if (!strcmp(achse, "x")) { m.flags = AXIS_X; m.x = schritte; return true; }
+  if (!strcmp(achse, "y")) { m.flags = AXIS_Y; m.y = schritte; return true; }
+  if (!strcmp(achse, "z")) { m.flags = AXIS_Z; m.z = schritte; return true; }
+  return false;
 }
-void replyError(const char *why) {
-  StaticJsonDocument<128> doc; doc["type"]="error"; doc["error"]=why;
-  char out[160]; size_t n=serializeJson(doc,out,sizeof(out));
-  if(n>0) queueSerialLine(out,n);
+
+// Andere Befehle: beliebige Achsen "x", "y", "z"
+bool achsFelderLesen(JsonObjectConst root, EspNowMessage &m) {
+  const char *namen[3] = { "x", "y", "z" };
+  int32_t    *werte[3] = { &m.x, &m.y, &m.z };
+
+  // runspeed: -512..+512, sonst Positionen bis ±1.000.000
+  int32_t minimum = (m.type == MSG_RUN_SPEED) ? -512 : -1000000;
+  int32_t maximum = (m.type == MSG_RUN_SPEED) ?  512 :  1000000;
+
+  bool mindestensEine = false;
+  for (int i = 0; i < 3; i++) {
+    if (root[namen[i]].isNull()) continue;     // Achse nicht angegeben
+
+    int32_t zahl;
+    if (!ganzzahlLesen(root[namen[i]], zahl, minimum, maximum)) return false;
+
+    m.flags |= (1 << i);
+    *werte[i] = zahl;
+    mindestensEine = true;
+  }
+  return mindestensEine;
 }
-void printAxis(JsonObject obj,const char *name,const EspNowMessage &m,int i) {
-  JsonObject a=obj[name].to<JsonObject>();
-  if(i==0){a["pos"]=m.posX;a["speed"]=m.speedX;} else if(i==1){a["pos"]=m.posY;a["speed"]=m.speedY;} else {a["pos"]=m.posZ;a["speed"]=m.speedZ;}
-}
-void writeStatus() {
-  EspNowMessage f=motion.status(DST_FOCUS,sequenceNo++);
-  StaticJsonDocument<640> doc; doc["type"]="status";
-  JsonObject fo=doc["focus"].to<JsonObject>();
-  if(FOCUS_X_ENABLED) printAxis(fo,"x",f,0); if(FOCUS_Y_ENABLED) printAxis(fo,"y",f,1); if(FOCUS_Z_ENABLED) printAxis(fo,"z",f,2);
-  fo["moving"]=f.moving; fo["mode"]=f.mode;
-  JsonObject al=doc["align"].to<JsonObject>();
-  if(alignValid) {
-    if(alignStatus.flags&AXIS_X) printAxis(al,"x",alignStatus,0);
-    if(alignStatus.flags&AXIS_Y) printAxis(al,"y",alignStatus,1);
-    if(alignStatus.flags&AXIS_Z) printAxis(al,"z",alignStatus,2);
-    al["moving"]=alignStatus.moving; al["mode"]=alignStatus.mode;
-    al["age_ms"]=(uint32_t)(millis()-alignReceivedAt);
-  } else { al["moving"]=false; al["mode"]=MODE_IDLE; al["age_ms"]=-1; }
-  char out[640]; size_t n=serializeJson(doc,out,sizeof(out));
-  if(n>0) queueSerialLine(out,n);
-}
-void processRx() {
-  if(!rxQueue)return; EspNowMessage m;
-  while(xQueueReceive(rxQueue,&m,0)==pdTRUE) {
-    if(m.type==MSG_STATUS && m.source==SRC_RASPI && m.target==DST_ALIGN) {
-      alignStatus=m; alignReceivedAt=millis(); alignValid=true;
-      if(m.moving) writeStatus(); // Align-Bewegung löst kombinierte Statusausgabe aus
-    } else if(m.target==DST_FOCUS && m.type!=MSG_STATUS) motion.accept(m,millis());
+
+void raspiBefehlAusfuehren(char *zeile) {
+  JsonDocument doc;
+  if (deserializeJson(doc, zeile)) {
+    fehlerAnRaspi("ungueltiges JSON");
+    return;
+  }
+  JsonObjectConst root = doc.as<JsonObjectConst>();
+  const char *befehl = root["cmd"] | "";
+
+  // Statusabfrage
+  if (!strcmp(befehl, "status")) {
+    statusAnRaspi();
+    return;
+  }
+
+  // Quelle prüfen
+  const char *quelle = root["src"] | "raspi";
+  if (strcmp(quelle, "raspi") != 0) {
+    fehlerAnRaspi("src muss raspi sein");
+    return;
+  }
+
+  // Ziel bestimmen
+  const char *ziel = root["to"] | "focus";
+  uint8_t zielAdresse;
+  if      (!strcmp(ziel, "focus")) zielAdresse = DST_FOCUS;
+  else if (!strcmp(ziel, "align")) zielAdresse = DST_ALIGN;
+  else {
+    fehlerAnRaspi("to muss focus oder align sein");
+    return;
+  }
+
+  // Nachricht aufbauen
+  EspNowMessage m = {};
+  m.source   = SRC_RASPI;
+  m.target   = zielAdresse;
+  m.sequence = laufendeNummer++;
+
+  if      (!strcmp(befehl, "runspeed")) m.type = MSG_RUN_SPEED;
+  else if (!strcmp(befehl, "goto"))     m.type = MSG_GOTO;
+  else if (!strcmp(befehl, "adjust"))   m.type = MSG_ADJUST;
+  else if (!strcmp(befehl, "setpos"))   m.type = MSG_SET_POSITION;
+  else {
+    fehlerAnRaspi("unbekannter cmd");
+    return;
+  }
+
+  bool gueltig = (m.type == MSG_ADJUST) ? adjustFelderLesen(root, m)
+                                        : achsFelderLesen(root, m);
+  if (!gueltig) {
+    fehlerAnRaspi("Achsenwert fehlt oder ausserhalb des erlaubten Bereichs");
+    return;
+  }
+
+  // Ausführen oder weiterleiten
+  if (zielAdresse == DST_FOCUS) {
+    if (!motion.accept(m, millis())) {
+      fehlerAnRaspi("Befehl wegen Motion-Lock/Status abgelehnt");
+    }
+  } else {
+    if (!anAusrichtungSenden(m)) {
+      fehlerAnRaspi("ESP-NOW Senden fehlgeschlagen");
+    }
   }
 }
-bool parseAxisFields(JsonObjectConst root,EspNowMessage &m,const char *axis=nullptr) {
-  int32_t n; bool any=false;
-  if(axis) {
-    const char *a=axis;
-    if(!strcmp(a,"x")){ if(!getInt(root["steps"],n,-1000,1000)) return false; m.flags=AXIS_X;m.x=n;return true; }
-    if(!strcmp(a,"y")){ if(!getInt(root["steps"],n,-1000,1000)) return false; m.flags=AXIS_Y;m.y=n;return true; }
-    if(!strcmp(a,"z")){ if(!getInt(root["steps"],n,-1000,1000)) return false; m.flags=AXIS_Z;m.z=n;return true; }
-    return false;
-  }
-  const char *keys[3]={"x","y","z"}; int32_t *values[3]={&m.x,&m.y,&m.z};
-  for(int i=0;i<3;i++) if(!root[keys[i]].isNull()) {
-    int32_t lo=m.type==MSG_RUN_SPEED?-512:-1000000, hi=m.type==MSG_RUN_SPEED?512:1000000;
-    if(!getInt(root[keys[i]],n,lo,hi)) return false;
-    m.flags|=(1<<i); *values[i]=n; any=true;
-  }
-  return any;
-}
-void handleJson(char *line) {
-  StaticJsonDocument<512> doc; DeserializationError err=deserializeJson(doc,line);
-  if(err){replyError("ungueltiges JSON");return;}
-  JsonObjectConst root=doc.as<JsonObjectConst>(); const char *cmd=root["cmd"]|"";
-  if(!strcmp(cmd,"status")){writeStatus();return;}
-  const char *src=root["src"]|"raspi";
-  if(strcmp(src,"raspi")!=0){replyError("src muss raspi sein");return;}
-  const char *to=root["to"]|"focus"; uint8_t target;
-  if(!strcmp(to,"focus")) target=DST_FOCUS; else if(!strcmp(to,"align")) target=DST_ALIGN; else {replyError("to muss focus oder align sein");return;}
-  EspNowMessage m={}; m.source=SRC_RASPI;m.target=target;m.sequence=sequenceNo++;
-  if(!strcmp(cmd,"runspeed")) m.type=MSG_RUN_SPEED;
-  else if(!strcmp(cmd,"goto")) m.type=MSG_GOTO;
-  else if(!strcmp(cmd,"adjust")) m.type=MSG_ADJUST;
-  else if(!strcmp(cmd,"setpos")) m.type=MSG_SET_POSITION;
-  else {replyError("unbekannter cmd");return;}
-  bool valid;
-  if(m.type==MSG_ADJUST) { const char *axis=root["axis"]|""; valid=parseAxisFields(root,m,axis); }
-  else valid=parseAxisFields(root,m);
-  if(!valid){replyError("Achsenwert fehlt oder ausserhalb des erlaubten Bereichs");return;}
-  if(target==DST_FOCUS) { if(!motion.accept(m,millis())) replyError("Befehl wegen Motion-Lock/Status abgelehnt"); }
-  else { ensurePeer(MAC_ALIGN); if(!sendEsp(MAC_ALIGN,m)) replyError("ESP-NOW Senden fehlgeschlagen"); }
-}
-void serviceSerial() {
-  // Zeichenweise ohne readString()/Timeout: Pi kann fehlen oder mitten in einer Zeile abbrechen.
-  while(Serial.available()>0) {
-    char c=(char)Serial.read(); if(c=='\r') continue;
-    if(c=='\n') { if(!discardLine && lineLength){lineBuffer[lineLength]=0;handleJson(lineBuffer);} lineLength=0;discardLine=false; continue; }
-    if(discardLine) continue;
-    if(lineLength>=sizeof(lineBuffer)-1){lineLength=0;discardLine=true;continue;}
-    lineBuffer[lineLength++]=c;
+
+// Liest Zeichen für Zeichen (ohne Warten) bis zum Zeilenende.
+void serielleEingabeBedienen() {
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+
+    if (c == '\r') continue;                 // Windows-Zeilenende ignorieren
+
+    if (c == '\n') {                         // Zeile komplett
+      if (!zeileVerwerfen && zeilenLaenge > 0) {
+        zeilenPuffer[zeilenLaenge] = '\0';
+        raspiBefehlAusfuehren(zeilenPuffer);
+      }
+      zeilenLaenge   = 0;
+      zeileVerwerfen = false;
+      continue;
+    }
+
+    if (zeileVerwerfen) continue;
+
+    if (zeilenLaenge >= sizeof(zeilenPuffer) - 1) {   // zu lang
+      zeilenLaenge   = 0;
+      zeileVerwerfen = true;
+      continue;
+    }
+    zeilenPuffer[zeilenLaenge++] = c;
   }
 }
+
+
+// ============================================================
+//  Debug
+// ============================================================
+
+void debugAusgabe(uint32_t jetzt) {
+  static uint32_t letzteDebugZeit = 0;
+  if (jetzt - letzteDebugZeit < 5000) return;
+  letzteDebugZeit = jetzt;
+
+  uint8_t kanal; wifi_second_chan_t kanal2;
+  esp_wifi_get_channel(&kanal, &kanal2);
+
+  JsonDocument doc;
+  doc["type"]          = "debug";
+  doc["kanal"]         = kanal;
+  doc["empfangen"]     = anzahlEmpfangen;
+  doc["falsche_laenge"]= anzahlFalscheLaenge;
+  doc["sendefehler"]   = anzahlSendeFehler;
+
+  char text[160];
+  size_t n = serializeJson(doc, text, sizeof(text));
+  if (n > 0) zeileAnRaspiVormerken(text, n);
+}
+
+
+// ============================================================
+//  setup() und loop()
+// ============================================================
+
 void setup() {
-  Serial.begin(115200); motion.begin(FOCUS_ENABLE_PIN); beginRadio();
-  // OTA bewusst erst nach WLAN-Connect initialisieren; Motorsteuerung/ESP-NOW arbeiten ohne AP.
+  Serial.begin(115200);
+  motion.begin(FOCUS_ENABLE_PIN);
+  funkStarten();
 }
+
 void loop() {
-  uint32_t now=millis(); serviceSerial(); serviceSerialOutput(); processRx(); motion.tick(now);
-  serviceWifi(now); serviceOta();
-  bool moving=motion.moving() || (alignValid && alignStatus.moving);
-  if(moving && (uint32_t)(now-lastStatus)>=STATUS_INTERVAL_MS){lastStatus=now;writeStatus();}
-  if(wasMoving && !moving) writeStatus();
-  wasMoving=moving;
+  uint32_t jetzt = millis();
+
+  // 1. Kommunikation
+  serielleEingabeBedienen();
+  serielleAusgabeBedienen();
+  espNowNachrichtenVerarbeiten();
+
+  // 2. Motoren bewegen
+  motion.tick(jetzt);
+
+  // 3. Status: Bewegt sich irgendeine der beiden Steuerungen?
+  bool inBewegung = motion.moving() ||
+                    (ausrichtungStatusGueltig && ausrichtungStatus.moving);
+
+  if (inBewegung && (jetzt - letzteStatusZeit >= STATUS_INTERVAL_MS)) {
+    letzteStatusZeit = jetzt;
+    statusAnRaspi();
+  }
+  if (warInBewegung && !inBewegung) {
+    statusAnRaspi();                 // Abschlussmeldung nach Stillstand
+  }
+  warInBewegung = inBewegung;
+
+  // 4. Debug
+  if (DEBUG_AUSGABE) debugAusgabe(jetzt);
+
   yield();
 }
