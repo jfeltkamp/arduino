@@ -33,7 +33,13 @@ class MotionEngine {
     return false;
   }
   bool idle() const { return mode==MODE_IDLE && !moving(); }
-  void stopAll() { for(int i=0;i<3;i++){ a[i]->demand=0; a[i]->motor.setSpeed(0); a[i]->motor.moveTo(a[i]->motor.currentPosition()); } mode=MODE_IDLE; }
+  // Achse sauber anhalten: Ziel = aktuelle Position, Speed und Rampe zurücksetzen.
+  // Nur aufrufen, wenn die Achse stehen soll!
+  void haltAxis(int i) {
+    a[i]->demand = 0;
+    a[i]->motor.setCurrentPosition(a[i]->motor.currentPosition());
+  }
+  void stopAll() { for(int i=0;i<3;i++) if(a[i]->enabled) haltAxis(i); mode=MODE_IDLE; }
   uint8_t enabledFlags() const { uint8_t f=0; for(int i=0;i<3;i++) if(a[i]->enabled) f|=(1<<i); return f; }
   // Gibt true zurück, wenn das Paket angenommen wurde. Nur im loop() aufrufen.
   bool accept(const EspNowMessage &m, uint32_t now) {
@@ -50,13 +56,14 @@ class MotionEngine {
           int32_t v=i==0?m.x:(i==1?m.y:m.z);
           if(v < -512) v=-512; if(v>512) v=512;
           a[i]->demand=v;
-          if(v==0) a[i]->motor.setSpeed(0); // Nullwert muss auch nach IDLE im Status als 0 erscheinen
+          if(v==0) haltAxis(i); // Nullwert muss auch nach IDLE im Status als 0 erscheinen
         }
         if(!moving()) mode=MODE_IDLE;
         return true;
       case MSG_GOTO:
       case MSG_ADJUST:
         if(!idle()) return false;
+        for(int i=0;i<3;i++) if(a[i]->enabled) haltAxis(i);
         owner=(SourceId)m.source; mode=(m.type==MSG_GOTO)?MODE_GOTO:MODE_ADJUST;
         for(int i=0;i<3;i++) if(a[i]->enabled && (m.flags&(1<<i))) {
           int32_t v=i==0?m.x:(i==1?m.y:m.z);

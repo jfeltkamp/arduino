@@ -461,19 +461,19 @@ void setup() {
 }
 
 void loop() {
-  uint32_t jetzt = millis();
 
   // 1. Kommunikation
   serielleEingabeBedienen();
   serielleAusgabeBedienen();
   espNowNachrichtenVerarbeiten();
 
+  uint32_t jetzt = millis();
   // 2. Motoren bewegen
   motion.tick(jetzt);
 
   // 3. Status: Bewegt sich irgendeine der beiden Steuerungen?
-  bool inBewegung = motion.moving() ||
-                    (ausrichtungStatusGueltig && ausrichtungStatus.moving);
+  bool alignFrisch = ausrichtungStatusGueltig && (uint32_t)(jetzt - ausrichtungStatusZeit) < 3 * STATUS_INTERVAL_MS;
+  bool inBewegung  = motion.moving() || (alignFrisch && ausrichtungStatus.moving);
 
   if (inBewegung && (jetzt - letzteStatusZeit >= STATUS_INTERVAL_MS)) {
     letzteStatusZeit = jetzt;

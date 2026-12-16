@@ -215,6 +215,8 @@ void loop() {
     }
   }
 
+  jetzt = millis();
+
   // 2. Motoren bewegen (Rampen, Timeout nach 3 s ohne Befehl usw.)
   motion.tick(jetzt);
 
