@@ -25,7 +25,7 @@
 #include <MotionEngine.h>
 
 // Debug-Ausgaben auf dem seriellen Monitor (false = aus)
-#define DEBUG_AUSGABE true
+#define DEBUG_AUSGABE false
 
 
 // ============================================================
