@@ -41,7 +41,7 @@ class ObelixSerialClient:
             print("Nicht verbunden; Kommando nicht gesendet.", file=sys.stderr)
             return False
         try:
-            command = self._converter.convert(cmd, params)
+            command = self._converter.command(cmd, params)
             payload = json.dumps(command, separators=(",", ":"), ensure_ascii=False) + "\n"
             with self._write_lock:
                 self._ser.write(payload.encode("utf-8"))
