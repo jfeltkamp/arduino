@@ -40,9 +40,9 @@ const int MODE_NEUTRAL = 0;
 const int MODE_ANALOG = 1;
 const int MODE_AUTO = 2;
 
-const int DIR_X = 1;    // Stepper counts up clockwise => 1
-const int DIR_Y = 1;   // Stepper counts up counter-clockwise => -1
-const int DIR_F = -1;
+const int DIR_X = 1;    // Stepper counts up:
+const int DIR_Y = 1;    //   clockwise => 1
+const int DIR_F = -1;   //   counter-clockwise => -1
 
 // Process variables
 bool debug = false;
