@@ -111,14 +111,14 @@ class Obelix:
                     print(f"Command '{cmd}:{params}' timed out.")
                     self.unblock_command_list()
 
-    def arduino_response(self, response):
+    def arduino_response(self, response: dict):
         type = response.get("type", "none")
         if type == "update":
             if response.get("done", False):
                 self.unblock_command_list()
             self.update_settings(response.get("settings", {}))
-        elif type == "error":
-            self
+        # @ToDo handle Error and debug messages - forward to socketIo.
+        #   self
 
     # Method to give access to analog commands (Joystick or webUI).
     def analog_command(self, cmd, instantly=False):
