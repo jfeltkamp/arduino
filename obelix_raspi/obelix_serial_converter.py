@@ -72,6 +72,26 @@ class ObelixSerialConverter:
                     "raw_params": values,
                 }
 
-    def response(self, cmd, params) -> dict:
-
+    def response(self, response) -> dict:
+        if isinstance(response, dict):
+            if response.get("type") == "status":
+                return {
+                    "type": "update",
+                    "settings": {
+                        "x": int(response.get("align",{}).get("x", {}).get("pos", 0)),
+                        "vx": int(response.get("align",{}).get("x", {}).get("speed", 0)),
+                        "y": int(response.get("align",{}).get("y", {}).get("pos", 0)),
+                        "vy": int(response.get("align",{}).get("x", {}).get("speed", 0)),
+                        "f": int(response.get("focus",{}).get("x", {}).get("pos", 0)),
+                        "vf": int(response.get("focus",{}).get("x", {}).get("speed", 0)),
+                    },
+                    "done": (int(response.get("focus", {}).get("moving", 0)) == 0) &
+                            (int(response.get("focus", {}).get("mode", 0)) == 0) &
+                            (int(response.get("align", {}).get("moving", 0)) == 0) &
+                            (int(response.get("align", {}).get("mode", 0)) == 0),
+                }
+            elif response.get("type") == "error":
+                return response
+        else:
+            printf(f"Unexpected serial response: {response}")
         return {}

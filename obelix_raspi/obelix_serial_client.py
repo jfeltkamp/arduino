@@ -7,6 +7,7 @@ import time
 import sys
 import serial
 from serial import SerialException
+from obelix_serial_converter import ObelixSerialConverter
 from obelix_config import ObelixConfig
 
 class ObelixSerialClient:
@@ -14,6 +15,7 @@ class ObelixSerialClient:
         self.commander = commander
         self.port = port
         self.baudrate = baudrate
+        self._converter = ObelixSerialConverter(self)
         self._ser = None
         self._stop = threading.Event()
         self._reader = None
@@ -33,12 +35,13 @@ class ObelixSerialClient:
             self._ser = None
             return False
 
-    def send(self, command: dict) -> bool:
+    def send(self, cmd: str, params: dict) -> bool:
         """JSON-Kommando zeilenweise senden; keine Ausnahme bei Disconnect."""
         if not self._ser or not self._ser.is_open:
             print("Nicht verbunden; Kommando nicht gesendet.", file=sys.stderr)
             return False
         try:
+            command = self._converter.convert(cmd, params)
             payload = json.dumps(command, separators=(",", ":"), ensure_ascii=False) + "\n"
             with self._write_lock:
                 self._ser.write(payload.encode("utf-8"))
@@ -58,8 +61,8 @@ class ObelixSerialClient:
                     continue
                 text = raw.decode("utf-8", errors="replace").strip()
                 try:
-                    obj = json.loads(text)
-                    self.commander.update_settings(json.dumps(obj, ensure_ascii=False))
+                    response = json.loads(text)
+                    self.commander.arduino_response(self._converter.response(response))
                 except json.JSONDecodeError:
                     print(f"Nicht-JSON von Steuerung: {text}")
             except (SerialException, OSError) as exc:

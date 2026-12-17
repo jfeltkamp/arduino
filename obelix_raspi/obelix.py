@@ -10,7 +10,6 @@ from obelix_config import ObelixConfig
 from obelix_camera import ObelixCamera
 from obelix_navigation import ObelixNavigation
 from obelix_serial_client import ObelixSerialClient
-from obelix_serial_converter import ObelixSerialConverter
 
 """
 Structures and controls all communication with arduino and cameras.
@@ -31,7 +30,6 @@ class Obelix:
         self.camera = ObelixCamera(self, image_path)
         self.analog = ObelixAnalog(self)
         self.navigation = ObelixNavigation(self)
-        self.convert = ObelixSerialConverter(self)
         self.camera.start_stream()
         self.socketio = socketio
         self.cmd_go_next = True
@@ -43,7 +41,6 @@ class Obelix:
         self.cmd_listener.join()
         del self.params
         del self.serial
-        del self.convert
         print("Obelix: Service closed.")
 
     # Start ser_listener daemon.
@@ -55,11 +52,10 @@ class Obelix:
 
     def update_settings(self, data):
         if isinstance(data, dict):
-            converted = self.convert.response(data)
-            self.params.set_params_from_response(converted)
+            self.params.set_params_from_response(data)
             self.socketio.emit('update_settings', self.params.get_position())
 
-    def unblockCommandList(self):
+    def unblock_command_list(self):
         self.cmd_go_next = True
 
     # Command list listener (daemon).
@@ -101,12 +97,9 @@ class Obelix:
 
     # Sends commands to Arduino
     # If option set: awaits response before allows to continue. Times out after 60 seconds.
-    def arduino_command(self, cmd, param, await_resp=False):
-        cmd_converted = self.convert.command(cmd, param)
-        print(cmd_converted)
-        if not isinstance(cmd_converted, dict):
-            return 1
-        self.serial.send(cmd_converted)
+    def arduino_command(self, cmd, params, await_resp=False):
+        if not self.serial.send(cmd, params):
+            return
         if await_resp:
             self.cmd_go_next = False
             fired_time = time.time()
@@ -115,8 +108,17 @@ class Obelix:
                 if self.cmd_go_next:
                     break
                 if time.time() - fired_time > 20:
-                    print(f"Command '{cmd}:{param}' timed out.")
-                    self.cmd_go_next = True
+                    print(f"Command '{cmd}:{params}' timed out.")
+                    self.unblock_command_list()
+
+    def arduino_response(self, response):
+        type = response.get("type", "none")
+        if type == "update":
+            if converted.get("done", False):
+                self.unblock_command_list()
+            self.update_settings(converted.get("settings", {}))
+        elif type == "error":
+            self
 
     # Method to give access to analog commands (Joystick or webUI).
     def analog_command(self, cmd, instantly=False):
