@@ -42,8 +42,8 @@ class ObelixParams:
         self.va2 = 512
         # direction definitions
         self.dx = 1 # increase steps turns right => positive
-        self.dy = -1 # increase steps turns up => negative
-        self.df = 1 # increase steps focuses further => positive
+        self.dy = 1 # increase steps turns up => negative
+        self.df = -1 # increase steps focuses further => positive
         # Speed of focus
         self.mpf = 5000 # max position focus (+-)
         self.vf = 800
