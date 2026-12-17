@@ -114,9 +114,9 @@ class Obelix:
     def arduino_response(self, response):
         type = response.get("type", "none")
         if type == "update":
-            if converted.get("done", False):
+            if response.get("done", False):
                 self.unblock_command_list()
-            self.update_settings(converted.get("settings", {}))
+            self.update_settings(response.get("settings", {}))
         elif type == "error":
             self
 
