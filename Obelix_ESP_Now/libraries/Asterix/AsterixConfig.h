@@ -10,13 +10,6 @@
 #include <Arduino.h>
 #include <stdint.h>
 
-// WLAN/OTA: Zugangsdaten eintragen. OTA funktioniert nur bei erreichbarem WLAN.
-#define SYSTEM_WIFI_SSID       "MY_WIFI"
-#define SYSTEM_WIFI_PASSWORD   "MY_WIFI_PWD"
-#define FOCUS_OTA_HOSTNAME     "fokusctrl"
-#define ALIGN_OTA_HOSTNAME     "alignctrl"
-#define OTA_PASSWORD           "MY_OTA_PWD"
-
 // ESP-NOW und WLAN teilen sich das 2,4-GHz-Funkteil. Beide Nano-Controller
 // müssen auf demselben Kanal sein. Bei Verbindung zum Access Point wird dessen
 // Kanal verwendet (WIFI_STA + esp_wifi_get_channel). Ohne AP dient dieser Kanal

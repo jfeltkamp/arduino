@@ -41,6 +41,11 @@ float centerX = 0.0f;
 float centerY = 0.0f;
 float centerZ = 0.0f;
 
+// ---------- Invertierung ----------
+int8_t invertX = -1; // Kann entweder 1 oder -1 sein.
+int8_t invertY = -1;
+int8_t invertZ = 1;
+
 float filteredDeltaX = 0.0f;
 float filteredDeltaY = 0.0f;
 float filteredDeltaZ = 0.0f;
@@ -174,9 +179,9 @@ void sendPacket(int16_t x, int16_t y, int16_t z)
   packet.target   = ziel;
   packet.flags    = AXIS_X | AXIS_Y | AXIS_Z; // immer alle Achsen, auch mit 0
   packet.sequence = sequence_count++;
-  packet.x = x;
-  packet.y = y;
-  packet.z = z;
+  packet.x = x * invertX;
+  packet.y = y * invertY;
+  packet.z = z * invertZ;
 
   // INPUT_PULLUP: LOW bedeutet, dass der Schalter nach GND geschlossen ist.
   const uint8_t *zielMac = (ziel == DST_ALIGN) ? MAC_ALIGN : MAC_FOCUS;
