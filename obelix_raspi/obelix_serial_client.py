@@ -14,7 +14,7 @@ class ObelixSerialClient:
         self.obelix = obelix
         self.port = port
         self.baudrate = baudrate
-        self._converter = ObelixSerialConverter(self)
+        self._converter = ObelixSerialConverter(obelix)
         self._ser = None
         self._stop = threading.Event()
         self._reader = None
