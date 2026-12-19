@@ -59,9 +59,9 @@ class Obelix:
 
     def debug_msg(self, type: str, data):
         if type == "error":
-            print(data)
-        else:
             print(data, file=sys.stderr)
+        else:
+            print(data)
         if self.debug_mode:
             self.socketio.emit('debug_msg', { "type": type, "msg": data})
 
