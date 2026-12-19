@@ -1,5 +1,3 @@
-from obelix_raspi.obelix import Obelix
-
 
 class ObelixSerialConverter:
 
