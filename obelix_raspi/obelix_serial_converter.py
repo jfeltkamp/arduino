@@ -1,3 +1,5 @@
+from obelix_raspi.obelix import Obelix
+
 
 class ObelixSerialConverter:
 
@@ -5,7 +7,7 @@ class ObelixSerialConverter:
         self.obelix = obelix
 
     def command(self, ard_cmd, params) -> dict:
-        print(f"Params ---> {ard_cmd} -> {params}")
+        self.obelix.debug_msg("info", f"New Command => {ard_cmd} -> {params}")
         values = [int(v) for v in params.split(":") if v != ""]
 
         match ard_cmd.lower():
@@ -113,5 +115,5 @@ class ObelixSerialConverter:
             elif response.get("type") == "error":
                 return response
         else:
-            printf(f"Unexpected serial response: {response}")
+            self.obelix.debug_msg("error", f"Unexpected serial response: {response}")
         return {}

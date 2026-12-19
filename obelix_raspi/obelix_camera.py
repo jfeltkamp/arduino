@@ -107,7 +107,7 @@ class ObelixCamera:
         else:
             self.picam_a.capture_file(image_name)
         self.img_counter += 1
-        print(f"Captured image {image_name}")
+        self.obelix.debug_msg("info", f"Captured image {image_name}")
         self.write_index(self.path, image_name, cam)
         return {"image": image_name }
 
@@ -124,7 +124,7 @@ class ObelixCamera:
         self.picam_a.start_encoder(self.vid_encoder, self.vid_name)
         self.vid_counter += 1
         self.write_index(self.path, self.vid_name, 'Cam A')
-        print(f"Started capture video {self.vid_name}")
+        self.obelix.debug_msg("info", f"Started capture video {self.vid_name}")
         return {"video": self.vid_name }
 
     def video_rec_stop(self):

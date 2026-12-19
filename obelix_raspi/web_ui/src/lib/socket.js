@@ -25,6 +25,19 @@ class Socket {
             arduinoSettings.update((storeData) => { return { ...storeData, ...data }; });
           }
         });
+
+        // Debugging.
+        this.socket.on('debug_msg', data => {
+          if (data?.type === 'error') {
+            console.error("Received debug message: ", data.msg);
+          } else if (data?.type === 'warning') {
+            console.warn("Received debug message: ",data.msg);
+          } else if (data?.type === 'info') {
+            console.info("Received debug message: ", data.msg);
+          } else {
+            console.log("Received debug message: ", data);
+          }
+        })
       }
     }
   }

@@ -20,6 +20,7 @@ class Obelix:
     params = ObelixParams()
     cmd_listener = None
     serial_connected = True
+    debug_mode = False
 
     command_list = []
 
@@ -48,12 +49,20 @@ class Obelix:
         self.listener_runs = True
         self.cmd_listener = threading.Thread(target=self.command_list_listener)
         self.cmd_listener.start()
-        print("Obelix: Listeners running.")
+        self.debug_msg("info","Obelix: Listeners running.")
 
     def update_settings(self, data):
         if isinstance(data, dict):
             self.params.set_params_from_response(data)
             self.socketio.emit('update_settings', self.params.get_position())
+
+    def debug_msg(self, type: str, data):
+        if type == "error":
+            print(data)
+        else:
+            print(data, file=sys.stderr)
+        if self.debug_mode & isinstance(data, dict):
+            self.socketio.emit('debug_msg', { "type": type, "msg": data})
 
     def unblock_command_list(self):
         self.cmd_go_next = True
@@ -90,9 +99,9 @@ class Obelix:
             elif command.cmd.startswith("cam_"):
                 self.camera_command(command.cmd, command.params, command.options)
             else:
-                print(f"Obelix: Command {command.cmd} is unknown.")
+                self.debug_msg("error", f"Obelix: Command {command.cmd} is unknown.")
         else:
-            print('Expected instance of ObelixCommands but got %s ' % type(command))
+            self.debug_msg("error", 'Expected instance of ObelixCommands but got %s ' % type(command))
 
 
     # Sends commands to Arduino
@@ -108,7 +117,7 @@ class Obelix:
                 if self.cmd_go_next:
                     break
                 if time.time() - fired_time > 20:
-                    print(f"Command '{cmd}:{params}' timed out.")
+                    self.debug_msg("warn", f"Command '{cmd}:{params}' timed out.")
                     self.unblock_command_list()
 
     def arduino_response(self, response: dict):

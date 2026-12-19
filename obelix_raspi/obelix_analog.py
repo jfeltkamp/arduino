@@ -25,14 +25,14 @@ class ObelixAnalog:
     def enable(self):
         enable_cmd = ObelixCommands("ard_enable", "1","-")
         if self.obelix.analog_command(enable_cmd):
-            print('Try to enable motor drivers.')
+            self.obelix.debug_msg("info", "Try to enable motor drivers.")
         else:
-            print('Waiting queue is ready. Then re-try to enable motor drivers. ')
+            self.obelix.debug_msg("info", "Waiting queue is ready. Then re-try to enable motor drivers. ")
             self.obelix.command_list_push(enable_cmd)
 
     # Disable Arduino steppers.
     def disable(self):
-        print('Try to disable motor drivers')
+        self.obelix.debug_msg("info", "Try to disable motor drivers")
         self.obelix.command_list_push(ObelixCommands("ard_enable", "0","-"))
 
     # Danger stop for all steppers.
@@ -46,7 +46,14 @@ class ObelixAnalog:
 
     # Toggle Arduino debug mode.
     def toggle_debug(self):
-        self.obelix.analog_command(ObelixCommands("ard_debug", "1","-"), instantly=True)
+        self.obelix.debug_mode = not self.obelix.debug_mode
+        if self.obelix.debug_mode:
+            param = "1"
+            self.obelix.debug_msg("info", "Debug mode: ON")
+        else:
+            param = "0"
+            self.obelix.debug_msg("info", "Debug mode: OFF")
+        self.obelix.analog_command(ObelixCommands("ard_debug", param,"-"), instantly=True)
 
     # Fire command RUN SPEED for axis.
     def set_axis_speed(self, analog_x, analog_y):

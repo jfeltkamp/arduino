@@ -13,7 +13,7 @@ class ObelixNavigation:
     # Set current stepper position as specified HOME position.
     def set_home(self, home):
         self.obelix.command_list_push(ObelixCommands("ard_home_f", f"{home['f']}", "-"))
-        self.obelix.command_list_push(ObelixCommands("ard_home", f"{home['x']}:{home['y']}:{home['f']}", "await"))
+        self.obelix.command_list_push(ObelixCommands("ard_home", f"{home['x']}:{home['y']}", "await"))
 
     # Get configured positions from yml file.
     def get_navigation(self, fid):
@@ -24,7 +24,7 @@ class ObelixNavigation:
                 if type(self.location["base"][0]) is dict:
                     self.set_home(self.location["base"][0]["pos"])
         except Exception as e:
-            print(e)
+            self.obelix.debug_msg("error", e)
         return self.location
 
     # Navigate ti loaded position item.
@@ -50,7 +50,7 @@ class ObelixNavigation:
                 'message': f"Position updated successfully"
             }
         except yaml.YAMLError as exc:
-            print(exc)
+            self.obelix.debug_msg("info", exc)
             return {
                 'response': 500,
                 'message': f"Position updated failed"
@@ -80,7 +80,7 @@ class ObelixNavigation:
                     if header:
                         location_list.append(header)
             except Exception as e:
-                print(e)
+                self.obelix.debug_msg("error", e)
         return location_list
 
     def delete_location(self, fid):
@@ -89,5 +89,5 @@ class ObelixNavigation:
             os.remove(abs_file_path)
             return { 'response': 200 }
         except Exception as e:
-            print(e)
+            self.obelix.debug_msg("error", e)
             return { 'response': 500 }
