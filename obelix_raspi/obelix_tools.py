@@ -30,6 +30,8 @@ class ObelixParams:
         self.f = 0
         self.deg_x = 0.0
         self.deg_y = 0.0
+        self.vx = 0.0
+        self.vy = 0.0
         # Steppers acceleration.
         self.acc = 1000
         # axis steps per revolution
