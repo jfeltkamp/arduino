@@ -1,5 +1,6 @@
 #!/usr/bin/env_python3
 import serial
+import sys
 import traceback
 import threading
 import time
