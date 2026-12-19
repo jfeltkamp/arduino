@@ -9,6 +9,19 @@ class ObelixSerialConverter:
         values = [int(v) for v in params.split(":") if v != ""]
 
         match ard_cmd.lower():
+            case "ard_home":
+                return {
+                    "to": "align",
+                    "cmd": "setpos",
+                    "x": values[0],
+                    "y": values[1],
+                }
+            case "ard_home_f":
+                return {
+                    "to": "focus",
+                    "cmd": "setpos",
+                    "x": values[0],
+                }
             case "ard_left":
                 # Erwartet: number of steps
                 return {
@@ -48,6 +61,13 @@ class ObelixSerialConverter:
                     "cmd": "goto",
                     "x": values[0],
                     "y": values[1],
+                }
+            case "ard_goto_f":
+                # Erwartet: x-position:y_position
+                return {
+                    "to": "focus",
+                    "cmd": "goto",
+                    "x": values[0],
                 }
             case "ard_runspeed":
                 # Erwartet: x-speed:y-speed

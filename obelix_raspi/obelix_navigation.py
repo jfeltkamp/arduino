@@ -12,6 +12,7 @@ class ObelixNavigation:
 
     # Set current stepper position as specified HOME position.
     def set_home(self, home):
+        self.obelix.command_list_push(ObelixCommands("ard_home_f", f"{home['f']}", "-"))
         self.obelix.command_list_push(ObelixCommands("ard_home", f"{home['x']}:{home['y']}:{home['f']}", "await"))
 
     # Get configured positions from yml file.
@@ -31,7 +32,8 @@ class ObelixNavigation:
         for item in self.location["base"]:
             if item['id'] == nav_id:
                 if self.obelix is not None:
-                    self.obelix.command_list_push(ObelixCommands("ard_goto", f"{item['pos']['x']},{item['pos']['y']},{item['pos']['f']}", "await"))
+                    self.obelix.command_list_push(ObelixCommands("ard_goto_f", f"{item['pos']['f']}", "-"))
+                    self.obelix.command_list_push(ObelixCommands("ard_goto", f"{item['pos']['x']}:{item['pos']['y']}", "await"))
                 return item['pos']
         return {}
 
