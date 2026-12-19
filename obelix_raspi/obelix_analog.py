@@ -39,14 +39,14 @@ class ObelixAnalog:
     def danger_stop(self):
         self.obelix.clear_list()
         self.obelix.cmd_go_next = True
-        if self.obelix.analog_command(ObelixCommands("ard_stop", "danger","-"), instantly=True):
+        if self.obelix.analog_command(ObelixCommands("ard_stop", "1","-"), instantly=True):
             return {"message": "Stopped programm an sent danger_stop command."}
         else:
             return {"error": "Failed to send danger_stop command."}
 
     # Toggle Arduino debug mode.
     def toggle_debug(self):
-        self.obelix.analog_command(ObelixCommands("ard_debug", "debug","-"), instantly=True)
+        self.obelix.analog_command(ObelixCommands("ard_debug", "1","-"), instantly=True)
 
     # Fire command RUN SPEED for axis.
     def set_axis_speed(self, analog_x, analog_y):

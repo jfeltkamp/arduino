@@ -3,7 +3,7 @@ camera:
     step_width: 44
     step_height: 30
   cam_b:
-    step_width: 3300
+    step_width: 3350
     step_height: 2200
 paths:
   image_path: "/home/admin/OBELIX/"
