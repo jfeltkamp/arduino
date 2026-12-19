@@ -79,6 +79,9 @@ class ObelixParams:
             "x": self.x,
             "y": self.y,
             "f": self.f,
+            "vx": self.vx,
+            "vy": self.vy,
+            "vf": self.vf,
             "deg_x": self.deg_x,
             "deg_y": self.deg_y,
         }

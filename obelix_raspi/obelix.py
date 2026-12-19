@@ -62,7 +62,7 @@ class Obelix:
             print(data)
         else:
             print(data, file=sys.stderr)
-        if self.debug_mode & isinstance(data, dict):
+        if self.debug_mode:
             self.socketio.emit('debug_msg', { "type": type, "msg": data})
 
     def unblock_command_list(self):
