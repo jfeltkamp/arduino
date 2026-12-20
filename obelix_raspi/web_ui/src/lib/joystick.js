@@ -150,9 +150,10 @@ export default class JoystickController {
    * @private
    */
   _sendUpdate() {
-    const x_axis = Math.round(511.5 + this.value.x * 511.5);
-    const y_axis = Math.round(511.5 + this.value.y * 511.5);
-    this.callback(`/joystick/${x_axis}/${y_axis}`);
+    this.callback({
+      x: Math.round(this.value.x * 512),
+      y: Math.round(this.value.y * -512),
+    });
   }
 
   /**

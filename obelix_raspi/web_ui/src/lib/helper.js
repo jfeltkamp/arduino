@@ -106,3 +106,7 @@ export function angleRadToSteps(rad) {
   const deg = angleRadToDeg(rad);
   return angleDegToSteps(deg);
 }
+
+export function isInteger(num) {
+  return (typeof num === 'number') && (( num % 1 ) === 0)
+}

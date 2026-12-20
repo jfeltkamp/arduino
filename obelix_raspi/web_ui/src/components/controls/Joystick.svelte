@@ -1,6 +1,8 @@
 <script>
     import { onMount, onDestroy } from 'svelte';
-    import obelixAPI from '$lib/obelix-api.js'
+    import { isInteger } from "$lib/helper.js";
+    import obelixAPI from '$lib/obelix-api.js';
+    import IntervalRunner from "$lib/interval-runner.js";
     import JoystickController from '$lib/joystick.js';
     import FocusController from '$lib/focus.js';
 
@@ -8,26 +10,55 @@
 
     let joystick = null;
     let focus = null;
+    let runnerJoystick = null;
+    let runnerFocus = null;
 
     onMount(() => {
-      joystick = new JoystickController(document.getElementById('joys-stick'), (path) => {
-        obelixAPI(path, (data) => {
-          console.log('SVELTE Joystick', data);
-        })
+      runnerJoystick = new IntervalRunner({
+        conditionCallback: (data) => {
+          const xValid = isInteger(data?.x) && data.x !== 0;
+          const yValid = isInteger(data?.y) && data.y !== 0;
+          return xValid || yValid
+        },
+        intervalCallback: (data) => {
+          // Place cmd code here.
+          console.log('Tick with JOYSTICK:', data)
+        },
+        intervalTime: 250,
+        maxIdleTime: 10000,
+        runOnceOnStop: true,
       });
-      focus = new FocusController(document.getElementById("joys-slide"), (path) => {
-        obelixAPI(path, (data) => {
-          console.log('SVELTE Focus', data);
-        })
+      joystick = new JoystickController(document.getElementById('joys-stick'), (coords) => {
+        runnerJoystick.update(coords)
+      });
+
+      //
+      runnerFocus = new IntervalRunner({
+        conditionCallback: (data) => {
+          return isInteger(data?.f) && data.f !== 0;
+        },
+        intervalCallback: (data) => {
+          // Place cmd code here.
+          console.log('Tick with FOCUS:', data)
+        },
+        intervalTime: 250,
+        maxIdleTime: 10000,
+        runOnceOnStop: true,
+      });
+      focus = new FocusController(document.getElementById("joys-slide"), (coords) => {
+        runnerFocus.update(coords)
       });
     });
 
     onDestroy(() => {
-      if (joystick && joystick.hasOwnProperty('destroy')) {
+      if (joystick) {
         joystick.destroy()
       }
-      if (focus && focus.hasOwnProperty('destroy')) {
+      if (focus) {
         focus.destroy()
+      }
+      if (runnerJoystick) {
+        runnerJoystick.destroy()
       }
     })
 </script>

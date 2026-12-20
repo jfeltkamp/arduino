@@ -143,8 +143,7 @@ export default class FocusController {
    * @private
    */
   _sendUpdate() {
-    const focus = Math.round(511.5 - this.value.f * 511.5);
-    this.callback(`/focus/${focus}`);
+    this.callback({ f:  Math.round(this.value.f * 512)});
   }
 
   /**

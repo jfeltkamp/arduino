@@ -15,7 +15,7 @@
   });
 
   onDestroy(() => {
-    if (adjust && adjust.hasOwnProperty('destroy')) {
+    if (adjust) {
       adjust.destroy()
     }
   })

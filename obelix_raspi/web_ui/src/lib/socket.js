@@ -47,6 +47,22 @@ class Socket {
     this.socket.disconnect();
   }
 
+  /**
+   * Send controller command to obelix.
+   *
+   * @param data
+   *   Expects params
+   *     "cmd"<str>: defining the command type e.g. runspeed, goto.
+   *     "to"<str>: Defining the addressed hardware controller (options: align, focus)
+   *     "params"<obj> with properties x,y,f or whatever.
+   *
+   */
+  fireCommand(data) {
+    if (this.enabled) {
+      this.socket.emit('command', data)
+    }
+  }
+
   emit(data) {
     if (this.enabled) {
       this.socket.emit('message', data)
