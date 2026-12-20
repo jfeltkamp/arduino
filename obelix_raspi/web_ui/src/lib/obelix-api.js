@@ -3,8 +3,6 @@ import socketIo from './socket.js';
 import { locOrigin } from '$lib/data-store.js';
 
 export default function obelixAPI (path, callback){
-  socketIo.emit({get: 'foo'})
-
   fetch(get(locOrigin) + path)
     .then(response => response.json())
     .then(data => {

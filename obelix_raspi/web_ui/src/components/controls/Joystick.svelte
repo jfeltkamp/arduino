@@ -1,7 +1,7 @@
 <script>
     import { onMount, onDestroy } from 'svelte';
     import { isInteger } from "$lib/helper.js";
-    import obelixAPI from '$lib/obelix-api.js';
+    import socketIo from '$lib/socket.js';
     import IntervalRunner from "$lib/interval-runner.js";
     import JoystickController from '$lib/joystick.js';
     import FocusController from '$lib/focus.js';
@@ -22,7 +22,9 @@
         },
         intervalCallback: (data) => {
           // Place cmd code here.
-          console.log('Tick with JOYSTICK:', data)
+          const cmdData = { cmd: "runspeed", to: "align", ...data }
+          console.log('App JOYSTICK:', cmdData)
+          socketIo.emit(cmdData)
         },
         intervalTime: 250,
         maxIdleTime: 10000,
@@ -39,7 +41,9 @@
         },
         intervalCallback: (data) => {
           // Place cmd code here.
-          console.log('Tick with FOCUS:', data)
+          const cmdData = { cmd: "runspeed", to: "focus", ...data }
+          console.log('App FOCUS:', cmdData)
+          socketIo.emit(cmdData)
         },
         intervalTime: 250,
         maxIdleTime: 10000,
