@@ -22,9 +22,9 @@
         },
         intervalCallback: (data) => {
           // Place cmd code here.
-          const cmdData = { cmd: "runspeed", to: "align", ...data }
-          console.log('App JOYSTICK:', cmdData)
-          socketIo.emit(cmdData)
+          const cmdData = { cmd: "ard_runspeed", params: `${data?.x ?? 0}:${data?.y ?? 0}` }
+          console.log('Emit command JOYSTICK:', cmdData)
+          socketIo.command(cmdData)
         },
         intervalTime: 250,
         maxIdleTime: 10000,
@@ -41,9 +41,9 @@
         },
         intervalCallback: (data) => {
           // Place cmd code here.
-          const cmdData = { cmd: "runspeed", to: "focus", ...data }
-          console.log('App FOCUS:', cmdData)
-          socketIo.emit(cmdData)
+          const cmdData = { cmd: "ard_f", params: `${data?.f ?? 0}` }
+          console.log('Emit command FOCUS:', cmdData)
+          socketIo.command(cmdData)
         },
         intervalTime: 250,
         maxIdleTime: 10000,

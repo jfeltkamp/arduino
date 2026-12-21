@@ -47,6 +47,12 @@ class Socket {
     this.socket.disconnect();
   }
 
+  command(data) {
+    if (this.enabled) {
+      this.socket.emit('command', data)
+    }
+  }
+
   emit(data) {
     if (this.enabled) {
       this.socket.emit('message', data)
@@ -55,7 +61,6 @@ class Socket {
 
   emitReply(data, callback) {
     if (this.enabled) {
-      console.log('emitReply')
       this.socket.emit('message_reply', data, (err, response) => {
         console.log('emitReply response', err, response)
         if (typeof callback === "function") {

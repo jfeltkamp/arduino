@@ -21,19 +21,26 @@ if __name__ == "__main__":
 
     gallery = ObelixGallery()
 
+    # Websocket for commands
     @socketio.on('connect')
     def connect():
         emit('update_settings', obelix.params.get_position(), broadcast=False)
 
+    @socketio.on('command')
+    def command(data):
+        obelix.debug_msg('command', data)
+        obelix.analog.command(data)
+
     @socketio.on('message')
     def message(data):
-        print('received message: ', data)
+        obelix.debug_msg('info', data)
 
     @socketio.on('message_reply')
     def message_reply(data):
-        print('received message + acknowledge: ', data)
+        obelix.debug_msg('received message + acknowledge: ', data)
         return {"huhu": 'danke'}
 
+    # Router
     @app.route("/")
     def index():
         return render_template('index.html')
@@ -69,14 +76,6 @@ if __name__ == "__main__":
         return { 'response': 500 }
 
     # Receive signals from virtuell Joystick.
-    @app.route("/joystick/<int:analog_x>/<int:analog_y>")
-    def joystick(analog_x=0, analog_y=0):
-        return obelix.analog.set_axis_speed(analog_x, analog_y)
-
-    @app.route("/focus/<int:analog_f>")
-    def focus(analog_f=0):
-        return obelix.analog.set_focus_speed(analog_f)
-
     @app.route("/adjust/<string:direction>/<string:length>")
     def adjust(direction="none", length="0"):
         return obelix.analog.adjust(direction, int(length))
@@ -110,19 +109,23 @@ if __name__ == "__main__":
         return obelix.navigation.position_update(file_id, data)
 
     # Camera
+    ###############################
     @app.route("/cam/ctrl/<string:param>/<string:value>")
     def cam_control(param="", value=""):
         return obelix.camera.set_control(param=param, value=value)
 
+    ###############################
     @app.route("/cam/controls", methods=['POST'])
     def cam_controls():
         values = request.json
         return obelix.camera.set_controls(values)
 
+    ###############################
     @app.route("/cam/capture-img/<string:name>/<string:cam>")
     def capture_img(name="img", cam=""):
         return obelix.camera.capture_image(name, cam)
 
+    ###############################
     @app.route("/cam/video-rec/<string:name>/<string:action>")
     def video_rec(name="vid", action=""):
         if action == "start":
@@ -130,6 +133,7 @@ if __name__ == "__main__":
         elif action == "stop":
             return obelix.camera.video_rec_stop()
 
+    ###############################
     @app.route("/cam/snail-shot/<int:rows>/<int:cols>/<string:cam>")
     def snail_shot(rows, cols, cam):
         return obelix.camera.snail_shot(rows, cols, cam)

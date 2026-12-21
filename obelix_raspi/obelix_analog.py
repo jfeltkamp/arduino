@@ -21,6 +21,13 @@ class ObelixAnalog:
         self.speed_y = 0
         self.speed_f = 0
 
+    def command(self, command):
+        if isinstance(command, dict):
+            cmd = command.get('cmd') or ""
+            params = command.get('params') or ""
+            if cmd:
+                self.obelix.analog_command(ObelixCommands(cmd, params, "-"))
+
     # Enable Arduino steppers.
     def enable(self):
         enable_cmd = ObelixCommands("ard_enable", "1","-")
@@ -54,24 +61,6 @@ class ObelixAnalog:
             param = "0"
             self.obelix.debug_msg("info", "Debug mode: OFF")
         self.obelix.analog_command(ObelixCommands("ard_debug", param,"-"), instantly=True)
-
-    # Fire command RUN SPEED for axis.
-    def set_axis_speed(self, analog_x, analog_y):
-        self.speed_x = get_val_from_analog(analog_x)
-        self.speed_y = get_val_from_analog(analog_y, True)
-        self.obelix.analog_command(ObelixCommands("ard_runspeed", f"{self.speed_x}:{self.speed_y}", "-"))
-        return {
-            "vx": self.speed_x,
-            "vy": self.speed_y,
-        }
-
-    # Set speeds for focus.
-    def set_focus_speed(self, analog_f):
-        self.speed_f = get_val_from_analog(analog_f)
-        self.obelix.analog_command(ObelixCommands("ard_f", f"{self.speed_f}", "-"))
-        return {
-            "vf": self.speed_f
-        }
 
     # Function for minor analog adjustments.
     def adjust(self, direction, length):

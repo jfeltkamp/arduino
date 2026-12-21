@@ -74,6 +74,7 @@ class ObelixSerialConverter:
                 return {
                     "to": "align",
                     "cmd": "runspeed",
+                    "src": "raspi",
                     "x": values[0],
                     "y": values[1],
                 }
@@ -82,6 +83,7 @@ class ObelixSerialConverter:
                 return {
                     "to": "focus",
                     "cmd": "runspeed",
+                    "src": "raspi",
                     "x": values[0],
                 }
 
