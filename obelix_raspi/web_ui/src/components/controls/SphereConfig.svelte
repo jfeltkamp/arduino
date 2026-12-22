@@ -21,6 +21,8 @@
     for (let control of $sphereControls) {
       data[control.id] = control.value
     }
+
+
     obelixPost('/config/sphere/settings', data, (resp) => {
       message = (resp?.response === 200) ?
         '<span style="color:#090">Successfully saved settings.</span>' :

@@ -1,6 +1,7 @@
 <script>
   import {onDestroy, onMount} from "svelte";
   import obelixAPI from "$lib/obelix-api.js";
+  import socketIo from '$lib/socket.js';
   import {swapPreview, sphereControls, displayCompass, locHost, arduinoSettings} from '$lib/data-store.js';
   import Sphere from "./Sphere.svelte";
   import {angleDegToRad, angleRadToDeg, angleRadToSteps} from "$lib/helper.js";
@@ -55,7 +56,12 @@
       const c = Math.asin(rho / sphereScale);
       const alt = Math.asin((Math.cos(c) * Math.sin(altRad)) + (vpCoords.y * Math.sin(c) * Math.cos(altRad) / rho));
       const azi = aziRad + Math.atan(vpCoords.x * Math.sin(c) / ((rho * Math.cos(c) * Math.cos(altRad)) - (vpCoords.y * Math.sin(c) * Math.sin(altRad))))
-      obelixAPI(`/goto/${angleRadToSteps(azi)}/${angleRadToSteps(alt)}`, (data) => { console.log('GoTo cmd', data) })
+
+      socketIo.command({
+        cmd: "ard_goto",
+        params: `${angleRadToSteps(azi)}:${angleRadToSteps(alt)}`,
+        options: {}
+      })
     }
   }
 
@@ -83,7 +89,7 @@
     imageB = `${$locHost}:7777/stream_b.mjpg`;
 
     obelixAPI('/config/sphere/settings', data => {
-      console.log('MOUNT', data);
+      console.log('MOUNT sphere settings: ', data);
 
       sphereControls.update(controls => controls.map(
         control => (control?.id && Object.hasOwn(data, control.id)) ? {...control, value: data[control.id]} : {...control})

@@ -20,7 +20,7 @@ class Socket {
 
         // Update settings.
         this.socket.on('update_settings',  (data) => {
-          console.log('SOCKETio', data);
+          console.log('SOCKETio received update:', data);
           if (typeof data === 'object' && !Array.isArray(data) && data !== null) {
             arduinoSettings.update((storeData) => { return { ...storeData, ...data }; });
           }

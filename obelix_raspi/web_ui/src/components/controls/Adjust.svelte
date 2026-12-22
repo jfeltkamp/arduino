@@ -1,16 +1,20 @@
 <script>
   import { onMount, onDestroy } from 'svelte';
   import AdjustController from '$lib/adjust.js';
-  import obelixAPI from "$lib/obelix-api.js";
+  import socketIo from '$lib/socket.js';
 
   let { toggle } = $props()
 
   let adjust = null;
   onMount(() => {
-    adjust = new AdjustController(document.getElementById('adjust'), (path) => {
-      obelixAPI(path, (data) => {
-        console.log('SVELTE Adjust', data);
-      })
+    adjust = new AdjustController(document.getElementById('adjust'), (data) => {
+      let cmdData = {
+        cmd: `ard_${data.dir}`,
+        params: data.len + "",
+        options: data?.options ?? {},
+      }
+      socketIo.command(cmdData);
+      console.log('Emit ADJUST', cmdData);
     });
   });
 

@@ -6,6 +6,9 @@
     import JoystickController from '$lib/joystick.js';
     import FocusController from '$lib/focus.js';
 
+    const intervalLength = 400
+    const maxIdleTime = 10000
+
     let { toggle } = $props()
 
     let joystick = null;
@@ -22,12 +25,16 @@
         },
         intervalCallback: (data) => {
           // Place cmd code here.
-          const cmdData = { cmd: "ard_runspeed", params: `${data?.x ?? 0}:${data?.y ?? 0}` }
+          const cmdData = {
+            cmd: "ard_runspeed",
+            params: `${data?.x ?? 0}:${data?.y ?? 0}`,
+            options: data?.options ?? {},
+          }
           console.log('Emit command JOYSTICK:', cmdData)
           socketIo.command(cmdData)
         },
-        intervalTime: 250,
-        maxIdleTime: 10000,
+        intervalTime: intervalLength,
+        maxIdleTime: maxIdleTime,
         runOnceOnStop: true,
       });
       joystick = new JoystickController(document.getElementById('joys-stick'), (coords) => {
@@ -41,12 +48,16 @@
         },
         intervalCallback: (data) => {
           // Place cmd code here.
-          const cmdData = { cmd: "ard_f", params: `${data?.f ?? 0}` }
+          const cmdData = {
+            cmd: "ard_f",
+            params: `${data?.f ?? 0}`,
+            options: data?.options ?? {},
+          }
           console.log('Emit command FOCUS:', cmdData)
           socketIo.command(cmdData)
         },
-        intervalTime: 250,
-        maxIdleTime: 10000,
+        intervalTime: intervalLength,
+        maxIdleTime: maxIdleTime,
         runOnceOnStop: true,
       });
       focus = new FocusController(document.getElementById("joys-slide"), (coords) => {

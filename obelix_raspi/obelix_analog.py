@@ -61,15 +61,3 @@ class ObelixAnalog:
             param = "0"
             self.obelix.debug_msg("info", "Debug mode: OFF")
         self.obelix.analog_command(ObelixCommands("ard_debug", param,"-"), instantly=True)
-
-    # Function for minor analog adjustments.
-    def adjust(self, direction, length):
-        return {
-            "result": self.obelix.command_list_push(ObelixCommands(f"ard_{direction}", f"{length}", "await"))
-        }
-
-    # Fire command GOTO for both axis.
-    def goto(self, azi, alt):
-        return {
-            "result": self.obelix.command_list_push(ObelixCommands("ard_goto", f"{azi}:{alt}", "await"))
-        }

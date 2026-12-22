@@ -75,15 +75,6 @@ if __name__ == "__main__":
                     return { 'response': 200 }
         return { 'response': 500 }
 
-    # Receive signals from virtuell Joystick.
-    @app.route("/adjust/<string:direction>/<string:length>")
-    def adjust(direction="none", length="0"):
-        return obelix.analog.adjust(direction, int(length))
-
-    @app.route("/goto/<string:azi>/<string:alt>")
-    def goto(azi="0", alt="0"):
-        return obelix.analog.goto(int(azi), int(alt))
-
     # Navigation
     @app.route('/navi/location-list')
     def get_location_list():

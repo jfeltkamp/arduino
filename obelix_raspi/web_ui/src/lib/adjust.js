@@ -30,10 +30,10 @@ export default class AdjustController {
     if (dir && length && (typeof this.axisSteps[length] === 'number')) {
       length = this.axisSteps[length];
       if (['closer', 'further'].indexOf(dir) >= 0) {
-        length = (dir === 'closer') ? -length : length;
+        length = (dir === 'closer') ? length : -length;
         dir = 'focus';
       }
-      this.callback(`/adjust/${dir}/${length}`);
+      this.callback({dir: dir, len: length });
     }
   }
 
