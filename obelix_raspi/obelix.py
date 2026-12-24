@@ -105,7 +105,7 @@ class Obelix:
             return True
         elif (timing_opt == ObelixCommand.EXEC_NOW_OR_NEVER) and (len(self.command_queue) == 0) and self.cmd_go_next:
             # Mode for analog controller commands (e.g. Joystick). Checks first if command list is in progress.
-            self.exec_command(cmd)
+            self.exec_command(command)
             return True
         else:
             return False
