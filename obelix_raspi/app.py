@@ -17,8 +17,7 @@ if __name__ == "__main__":
 
     obelix = Obelix(socketio)
     obelix.run_listener()
-
-    obelix.analog.register_command({"cmd": "ard_enable", "params": "1", "options": {"timing": ObelixCommand.EXEC_FORCE_NOW}})
+    obelix.delegate_command(ObelixCommand("ard_enable", "1", {"timing": ObelixCommand.EXEC_FORCE_NOW}))
 
     gallery = ObelixGallery()
 
