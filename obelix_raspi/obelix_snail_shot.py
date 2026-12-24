@@ -1,6 +1,6 @@
 #!/usr/bin/env_python3
 import traceback
-from obelix_tools import ObelixCommands
+from obelix_command import ObelixCommand
 
 def get_snail_moves(facet_x_num=3, facet_y_num=3, steps_x=200, steps_y=150, debug=False):
     class Moves:
@@ -112,35 +112,35 @@ def get_snail_commands(facets_x: int = 3, facets_y: int = 3, steps_x: int = 100,
     :param step_y:
     :param repeat: Commands to be executed when mount adjusted new position inside the snail.
     :param debug:
-    :return: List of ObelixCommands.
+    :return: List of ObelixCommand.
     """
     if repeat is None:
         repeat = []
-    elif isinstance(repeat, ObelixCommands):
+    elif isinstance(repeat, ObelixCommand):
         repeat = [repeat]
 
-    # Check if repeat is list of ObelixCommands.
-    if isinstance(repeat, list) & all(isinstance(cmd_item, ObelixCommands) for cmd_item in repeat):
+    commands = []
+    # Check if repeat is list of ObelixCommand.
+    if isinstance(repeat, list) & all(isinstance(cmd_item, ObelixCommand) for cmd_item in repeat):
         moves: list = get_snail_moves(facets_x, facets_y, steps_x, step_y)
-        commands = []
         for move in moves:
             # Add repeat command before each move.
             commands += repeat
             # Add move command.
             if move.axis == "x":
                 if move.direct > 0:
-                    commands.append(ObelixCommands("ard_right", str(move.steps), "await"))
+                    commands.append(ObelixCommand("ard_right", str(move.steps), {"queue": ObelixCommand.QUEUE_APPEND, "await": ObelixCommand.AWAIT_RESPONSE}))
                 else:
-                    commands.append(ObelixCommands("ard_left", str(move.steps), "await"))
+                    commands.append(ObelixCommand("ard_left", str(move.steps), {"queue": ObelixCommand.QUEUE_APPEND, "await": ObelixCommand.AWAIT_RESPONSE}))
             elif move.axis == "y":
                 if move.direct > 0:
-                    commands.append(ObelixCommands("ard_down", str(move.steps), "await"))
+                    commands.append(ObelixCommand("ard_down", str(move.steps), {"queue": ObelixCommand.QUEUE_APPEND, "await": ObelixCommand.AWAIT_RESPONSE}))
                 else:
-                    commands.append(ObelixCommands("ard_up", str(move.steps), "await"))
+                    commands.append(ObelixCommand("ard_up", str(move.steps), {"queue": ObelixCommand.QUEUE_APPEND, "await": ObelixCommand.AWAIT_RESPONSE}))
         if debug:
             for command in commands:
                 print(command.cmd, command.params, command.options)
             return []
-        else:
-            return commands
+
+    return commands
 

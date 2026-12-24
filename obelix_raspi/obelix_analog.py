@@ -1,5 +1,5 @@
 #!/usr/bin/env_python3
-from obelix_tools import ObelixCommands
+from obelix_command import ObelixCommand
 
 """
     Calculate value from analog input (0-1023) between min and max.
@@ -21,43 +21,39 @@ class ObelixAnalog:
         self.speed_y = 0
         self.speed_f = 0
 
-    def command(self, command):
+    # Register command from external source (Svelte App)
+    def register_command(self, command):
         if isinstance(command, dict):
             cmd = command.get('cmd') or ""
             params = command.get('params') or ""
+            options = command.get('options') or {}
             if cmd:
-                self.obelix.analog_command(ObelixCommands(cmd, params, "-"))
-
-    # Enable Arduino steppers.
-    def enable(self):
-        enable_cmd = ObelixCommands("ard_enable", "1","-")
-        if self.obelix.analog_command(enable_cmd):
-            self.obelix.debug_msg("info", "Try to enable motor drivers.")
-        else:
-            self.obelix.debug_msg("info", "Waiting queue is ready. Then re-try to enable motor drivers. ")
-            self.obelix.command_list_push(enable_cmd)
-
-    # Disable Arduino steppers.
-    def disable(self):
-        self.obelix.debug_msg("info", "Try to disable motor drivers")
-        self.obelix.command_list_push(ObelixCommands("ard_enable", "0","-"))
+                self.obelix.delegate_command(ObelixCommand(cmd, params, options))
+                return
+        self.obelix.debug_msg("error", "Failed to register command. %s" % json.dumps(command))
 
     # Danger stop for all steppers.
     def danger_stop(self):
         self.obelix.clear_list()
         self.obelix.cmd_go_next = True
-        if self.obelix.analog_command(ObelixCommands("ard_stop", "1","-"), instantly=True):
-            return {"message": "Stopped programm an sent danger_stop command."}
+        if self.obelix.delegate_command(ObelixCommand("ard_stop", "1",{"timing": ObelixCommand.EXEC_FORCE_NOW})):
+            self.obelix.debug_msg("warn", "Stopped programm an sent danger_stop command.")
         else:
-            return {"error": "Failed to send danger_stop command."}
+            self.obelix.debug_msg("error", "Failed to send danger_stop command.")
+
 
     # Toggle Arduino debug mode.
     def toggle_debug(self):
-        self.obelix.debug_mode = not self.obelix.debug_mode
+        toggle = not self.obelix.debug_mode
         if self.obelix.debug_mode:
-            param = "1"
-            self.obelix.debug_msg("info", "Debug mode: ON")
-        else:
             param = "0"
             self.obelix.debug_msg("info", "Debug mode: OFF")
-        self.obelix.analog_command(ObelixCommands("ard_debug", param,"-"), instantly=True)
+        else:
+            param = "1"
+        self.obelix.debug_mode = toggle
+        self.obelix.analog_command(ObelixCommand("ard_debug", param,{"timing": ObelixCommand.EXEC_FORCE_NOW}))
+
+        # self.obelix.debug_mode = not self.obelix.debug_mode
+        if self.obelix.debug_mode:
+            self.obelix.debug_msg("info", "Debug mode: ON")
+

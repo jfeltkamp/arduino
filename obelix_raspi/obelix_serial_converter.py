@@ -4,7 +4,7 @@ class ObelixSerialConverter:
     def __init__(self, obelix):
         self.obelix = obelix
 
-    def command(self, ard_cmd, params) -> dict:
+    def convert_command(self, ard_cmd, params) -> dict:
         self.obelix.debug_msg("info", f"New Command => {ard_cmd} -> {params}")
         values = [int(v) for v in params.split(":") if v != ""]
 
@@ -85,6 +85,14 @@ class ObelixSerialConverter:
                     "cmd": "runspeed",
                     "src": "raspi",
                     "x": values[0],
+                }
+            case "ard_enable":
+                # Erwartet: x-position
+                return {
+                    "to": "all",
+                    "cmd": "enable",
+                    "src": "raspi",
+                    "enable": values[0],
                 }
 
             case _:

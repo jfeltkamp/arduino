@@ -34,13 +34,13 @@ class ObelixSerialClient:
             self._ser = None
             return False
 
-    def send(self, cmd: str, params: dict) -> bool:
+    def send(self, cmd: str, params: dict, options: dict) -> bool:
         """JSON-Kommando zeilenweise senden; keine Ausnahme bei Disconnect."""
         if not self._ser or not self._ser.is_open:
             self.obelix.debug_msg("error", "Nicht verbunden; Kommando nicht gesendet.")
             return False
         try:
-            command = self._converter.command(cmd, params)
+            command = self._converter.convert_command(cmd, params)
             payload = json.dumps(command, separators=(",", ":"), ensure_ascii=False) + "\n"
             with self._write_lock:
                 self._ser.write(payload.encode("utf-8"))

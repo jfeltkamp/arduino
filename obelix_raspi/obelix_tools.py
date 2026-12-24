@@ -1,27 +1,6 @@
 #!/usr/bin/env_python3
 import json
 
-class ObelixCommands:
-    def __init__(self, cmd, params, options):
-        self.cmd = cmd
-        self.params = params
-        self.options = options
-
-    # Queue behaviour of command.
-    QUEUE_BYPASS    = 0     # (Default) Bypass queue and try to execute immediately.
-    QUEUE_APPEND    = 1     # Wait until all commands currently in the queue are executed. (e.g. for command series)
-    QUEUE_PREPEND   = 2     # Push to the front of the queue, and wait for queue continues. (e.g. for stop & go series)
-    QUEUE_CLEAR     = 3     # Clear the queue and push to the empty queue. (e.g. for danger_stop or manual interruptions)
-
-    # Timing for begin of execution.
-    EXEC_ASAP           = 0     # (Default) Push to queue if system is busy.
-    EXEC_NOW_OR_NEVER   = 1     # Execute only if queue is empty and not waiting for response. (e.g. Joystick commands)
-    EXEC_FORCE_NOW      = 2     # Execute even if queue is running or waiting for response. (e.g. for danger_stop)
-
-    # Timing for end of execution.
-    CONTINUE       = 0  # (Default) Don't wait, continue.
-    AWAIT_RESPONSE = 1  # Execute and wait for response before next command can be fired.
-
 """
     Decode Payload from Arduino into response object.
     

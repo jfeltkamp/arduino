@@ -17,7 +17,7 @@ if __name__ == "__main__":
     obelix = Obelix(socketio)
     obelix.run_listener()
 
-    obelix.analog.enable()
+    obelix.analog.register_command({"cmd": "ard_enable", "params": "1", "options": {"timing": ObelixCommand.EXEC_FORCE_NOW}})
 
     gallery = ObelixGallery()
 
@@ -27,9 +27,9 @@ if __name__ == "__main__":
         emit('update_settings', obelix.params.get_position(), broadcast=False)
 
     @socketio.on('command')
-    def command(data):
+    def register_command(data):
         obelix.debug_msg('command', data)
-        obelix.analog.command(data)
+        obelix.analog.register_command(data)
 
     @socketio.on('message')
     def message(data):
@@ -76,6 +76,7 @@ if __name__ == "__main__":
         return { 'response': 500 }
 
     # Navigation
+    ###############################
     @app.route('/navi/location-list')
     def get_location_list():
         return obelix.navigation.get_location_list()
@@ -105,18 +106,15 @@ if __name__ == "__main__":
     def cam_control(param="", value=""):
         return obelix.camera.set_control(param=param, value=value)
 
-    ###############################
     @app.route("/cam/controls", methods=['POST'])
     def cam_controls():
         values = request.json
         return obelix.camera.set_controls(values)
 
-    ###############################
     @app.route("/cam/capture-img/<string:name>/<string:cam>")
     def capture_img(name="img", cam=""):
         return obelix.camera.capture_image(name, cam)
 
-    ###############################
     @app.route("/cam/video-rec/<string:name>/<string:action>")
     def video_rec(name="vid", action=""):
         if action == "start":
@@ -124,7 +122,6 @@ if __name__ == "__main__":
         elif action == "stop":
             return obelix.camera.video_rec_stop()
 
-    ###############################
     @app.route("/cam/snail-shot/<int:rows>/<int:cols>/<string:cam>")
     def snail_shot(rows, cols, cam):
         return obelix.camera.snail_shot(rows, cols, cam)
@@ -134,6 +131,8 @@ if __name__ == "__main__":
         obelix.camera.start_stream()
         return Response(obelix.camera.generate_frames(), mimetype='application/x-multipart-replace; boundary=frame')
 
+    # System routes
+    ###############################
     @app.route('/system/<string:command>')
     def system(command):
         return system_cmd(command)

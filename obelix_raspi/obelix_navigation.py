@@ -1,7 +1,7 @@
 import yaml
 import glob
 import os
-from obelix_tools import ObelixCommands
+from obelix_command import ObelixCommand
 
 
 class ObelixNavigation:
@@ -12,8 +12,8 @@ class ObelixNavigation:
 
     # Set current stepper position as specified HOME position.
     def set_home(self, home):
-        self.obelix.command_list_push(ObelixCommands("ard_home_f", f"{home['f']}", "-"))
-        self.obelix.command_list_push(ObelixCommands("ard_home", f"{home['x']}:{home['y']}", "await"))
+        self.obelix.delegate_command(ObelixCommand("ard_home_f", f"{home['f']}"))
+        self.obelix.delegate_command(ObelixCommand("ard_home", f"{home['x']}:{home['y']}", {"await": ObelixCommand.AWAIT_RESPONSE}))
 
     # Get configured positions from yml file.
     def get_navigation(self, fid):
@@ -32,8 +32,8 @@ class ObelixNavigation:
         for item in self.location["base"]:
             if item['id'] == nav_id:
                 if self.obelix is not None:
-                    self.obelix.command_list_push(ObelixCommands("ard_goto_f", f"{item['pos']['f']}", "-"))
-                    self.obelix.command_list_push(ObelixCommands("ard_goto", f"{item['pos']['x']}:{item['pos']['y']}", "await"))
+                    self.obelix.delegate_command(ObelixCommand("ard_goto_f", f"{item['pos']['f']}"))
+                    self.obelix.delegate_command(ObelixCommand("ard_goto", f"{item['pos']['x']}:{item['pos']['y']}", {"await": ObelixCommand.AWAIT_RESPONSE}))
                 return item['pos']
         return {}
 

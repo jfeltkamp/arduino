@@ -4,7 +4,7 @@ from picamera2 import Picamera2
 from picamera2.encoders import H264Encoder
 from libcamera import Transform
 
-from obelix_tools import ObelixCommands
+from obelix_command import ObelixCommand
 from obelix_stream import ObelixStream
 from obelix_snail_shot import get_snail_commands
 
@@ -112,11 +112,11 @@ class ObelixCamera:
         return {"image": image_name }
 
     def snail_shot(self, cols, rows, cam):
-        repeat = ObelixCommands('cam_capimg', f"snail{rows}x{cols}", cam)
+        repeat = ObelixCommand("cam_capimg", f"snail{rows}x{cols}", {"cam": cam, "queue": ObelixCommand.QUEUE_APPEND})
         width = self.obelix.config.get(['camera', cam, 'step_width'])
         height = self.obelix.config.get(['camera', cam, 'step_height'])
         cmd_list = get_snail_commands(cols, rows, width, height, repeat)
-        self.obelix.command_list_push(cmd_list)
+        self.obelix.delegate_command(cmd_list)
 
     def video_rec_start(self, name):
         self.set_path()
