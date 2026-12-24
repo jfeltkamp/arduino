@@ -133,7 +133,7 @@ class Obelix:
                 self.unblock_command_queue()
             self.update_settings(response.get("settings", {}))
         # @ToDo handle Error and debug messages - forward to socketIo.
-        self.debug_msg('info', 'Response from arduino: %s' % json.dump(response))
+        self.debug_msg("info", "Response from Arduino: %s" % json.dump(response))
 
     # Empty the command list instantly. E.g. for danger stops or programm breaks.
     def clear_list(self):
