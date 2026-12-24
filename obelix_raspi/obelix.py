@@ -124,7 +124,7 @@ class Obelix:
             else:
                 self.debug_msg("error", f"Obelix: Command {command.cmd} is unknown.")
         else:
-            self.debug_msg("error", 'Expected instance of ObelixCommand but got %s ' % type(command))
+            self.debug_msg("error", f"Expected instance of ObelixCommand but got: {type(command)}")
 
     def arduino_response(self, response: dict):
         type = response.get("type", "none")
@@ -133,7 +133,7 @@ class Obelix:
                 self.unblock_command_queue()
             self.update_settings(response.get("settings", {}))
         # @ToDo handle Error and debug messages - forward to socketIo.
-        self.debug_msg("info", "Response from Arduino: %s" % json.dump(response))
+        self.debug_msg("info", f"Response from Arduino: {json.dumps(response)}")
 
     # Empty the command list instantly. E.g. for danger stops or programm breaks.
     def clear_list(self):
