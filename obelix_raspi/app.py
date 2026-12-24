@@ -3,6 +3,7 @@ import traceback
 from obelix import Obelix
 from obelix_config import ObelixConfig
 from obelix_gallery import ObelixGallery
+from obelix_command import ObelixCommand
 from flask import Flask, Response, render_template, send_from_directory, request
 from flask_socketio import SocketIO, emit, send
 from obelix_os import system_cmd
