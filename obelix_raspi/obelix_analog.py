@@ -40,6 +40,7 @@ class ObelixAnalog:
             self.obelix.debug_msg("warn", "Stopped programm an sent danger_stop command.")
         else:
             self.obelix.debug_msg("error", "Failed to send danger_stop command.")
+        return {}
 
 
     # Toggle Arduino debug mode.
@@ -56,4 +57,4 @@ class ObelixAnalog:
         # self.obelix.debug_mode = not self.obelix.debug_mode
         if self.obelix.debug_mode:
             self.obelix.debug_msg("info", "Debug mode: ON")
-
+        return {}
