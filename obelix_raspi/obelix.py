@@ -65,7 +65,7 @@ class Obelix:
             if not self.cmd_go_next:
                 if time.time() - self.await_fired_time > 20:
                     self.unblock_command_queue()
-                    self.debug_msg("warn", f"Command '{cmd}:{params}' timed out.")
+                    self.debug_msg("warn", f"Command timed out.")
 
 
     # Delegate single or multiple commands:
