@@ -373,7 +373,9 @@ void raspiBefehlAusfuehren(char *zeile) {
   else if (!strcmp(befehl, "adjust"))   m.type = MSG_ADJUST;
   else if (!strcmp(befehl, "setpos"))   m.type = MSG_SET_POSITION;
   else {
-    fehlerAnRaspi("unbekannter cmd: " + befehl);
+    char grund[100];
+    snprintf(grund, sizeof(grund), "unbekannter cmd: %s", befehl);
+    fehlerAnRaspi(grund);
     return;
   }
 
