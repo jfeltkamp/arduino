@@ -30,7 +30,7 @@ class ObelixCommand:
     def set_options(self, opts):
         if isinstance(opts, dict):
             queue = opts.get('queue')
-            if queue and isinstance(queue, int) and self.ANALOG < queue <= self.QUEUE_CLEAR:
+            if queue and isinstance(queue, int) and self.ANALOG < queue <= self.QUEUE_PREPEND:
                 self.options['queue'] = queue
             else:
                 self.options['queue'] = self.ANALOG
