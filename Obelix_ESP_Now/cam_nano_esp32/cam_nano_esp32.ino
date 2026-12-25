@@ -350,7 +350,7 @@ void raspiBefehlAusfuehren(char *zeile) {
   // Debug-Modus umschalten.
   if (!strcmp(befehl, "debug")) {
     const char *enable = root["enable"] | "0";
-    debugMode = (strcmp(enable, "1") == 0);
+    debugMode = root["enable"] | false;
     return;
   }
 
