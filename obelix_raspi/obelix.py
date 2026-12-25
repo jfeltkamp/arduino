@@ -141,7 +141,10 @@ class Obelix:
 
     def camera_command(self, prc, params, options):
         if prc == "cam_capimg":
-            self.camera.capture_image(params, options.get("cam"))
+            self.camera.capture_image(options.get("filename", "image"), options.get("cam", "cam_a"))
+            pass
+        if prc == "cam_snailshot":
+            self.camera.snail_shot(cols=options.get("snail_cols"), rows=options.get("snail_rows"), cam=options.get("cam", "cam_a"))
             pass
         elif prc == "cam_preview":
             # self.camera.start_preview()

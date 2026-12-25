@@ -112,7 +112,12 @@ class ObelixCamera:
         return {"image": image_name }
 
     def snail_shot(self, cols, rows, cam):
-        repeat = ObelixCommand("cam_capimg", f"snail{rows}x{cols}", {"cam": cam, "queue": ObelixCommand.QUEUE_APPEND})
+        # Command which is repeatedly fired, when target is adjusted.
+        repeat = ObelixCommand("cam_capimg", "", {
+            "filename": f"snail{rows}x{cols}",
+            "cam": cam,
+            "queue": ObelixCommand.QUEUE_APPEND
+        })
         width = self.obelix.config.get(['camera', cam, 'step_width'])
         height = self.obelix.config.get(['camera', cam, 'step_height'])
         cmd_list = get_snail_commands(cols, rows, width, height, repeat)

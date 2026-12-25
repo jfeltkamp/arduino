@@ -1,13 +1,18 @@
 <script>
   import { goto } from '$app/navigation';
-  import obelixAPI from "$lib/obelix-api.js";
+  import socketIo from '$lib/socket.js';
   import { swapPreview } from '$lib/data-store.js';
 
   const captureImage = () => {
     const cam = ($swapPreview === 'B') ? 'cam_b' : 'cam_a';
-    obelixAPI(`/cam/capture-img/image/${cam}`, (data) => {
-      console.log('Capture image', data);
-    })
+    socketIo.command({
+      cmd: "cam_capimg",
+      params: "",
+      options: {
+        cam: cam,
+        filename: "image"
+      }
+    });
   }
 
   let snail_cols = $state(3);
@@ -15,9 +20,15 @@
 
   const snailShot = () => {
     const cam = ($swapPreview === 'B') ? 'cam_b' : 'cam_a';
-    obelixAPI(`/cam/snail-shot/${snail_cols}/${snail_rows}/${cam}`, (data) => {
-      console.log('Snails', data, cam);
-    })
+    socketIo.command({
+      cmd: "cam_snailshot",
+      params: "",
+      options: {
+        cam: cam,
+        snail_cols: snail_cols,
+        snail_rows: snail_rows
+      }
+    });
   }
 
 </script>

@@ -111,20 +111,12 @@ if __name__ == "__main__":
         values = request.json
         return obelix.camera.set_controls(values)
 
-    @app.route("/cam/capture-img/<string:name>/<string:cam>")
-    def capture_img(name="img", cam=""):
-        return obelix.camera.capture_image(name, cam)
-
     @app.route("/cam/video-rec/<string:name>/<string:action>")
     def video_rec(name="vid", action=""):
         if action == "start":
             return obelix.camera.video_rec_start(name)
         elif action == "stop":
             return obelix.camera.video_rec_stop()
-
-    @app.route("/cam/snail-shot/<int:rows>/<int:cols>/<string:cam>")
-    def snail_shot(rows, cols, cam):
-        return obelix.camera.snail_shot(rows, cols, cam)
 
     @app.route('/camera/stream')
     def camera_stream():
