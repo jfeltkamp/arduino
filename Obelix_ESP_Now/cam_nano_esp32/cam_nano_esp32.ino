@@ -28,7 +28,7 @@
 #include <MotionEngine.h>
 
 // Debug-Zähler alle 5 s als JSON {"type":"debug",...} senden (false = aus)
-#define DEBUG_AUSGABE true
+#define DEBUG_AUSGABE false
 
 
 // ============================================================
@@ -53,6 +53,8 @@ uint8_t MotionEngine::controllerSource() { return SRC_RASPI; }
 // ============================================================
 //  Globale Variablen
 // ============================================================
+
+static bool debugMode false
 
 // Warteschlange: ESP-NOW-Callback -> loop()
 static QueueHandle_t empfangsQueue = nullptr;
@@ -345,6 +347,13 @@ void raspiBefehlAusfuehren(char *zeile) {
     return;
   }
 
+  // Debug-Modus umschalten.
+  if (!strcmp(befehl, "debug")) {
+    const char *enable = root["enable"] | "0";
+    debugMode = (strcmp(enable, "1") == 0);
+    return;
+  }
+
   // Quelle prüfen
   const char *quelle = root["src"] | "raspi";
   if (strcmp(quelle, "raspi") != 0) {
@@ -487,7 +496,7 @@ void loop() {
   warInBewegung = inBewegung;
 
   // 4. Debug
-  if (DEBUG_AUSGABE) debugAusgabe(jetzt);
+  if (debugMode) debugAusgabe(jetzt);
 
   yield();
 }

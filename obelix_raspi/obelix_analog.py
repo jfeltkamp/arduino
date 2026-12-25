@@ -52,7 +52,7 @@ class ObelixAnalog:
         else:
             param = "1"
         self.obelix.debug_mode = toggle
-        self.obelix.analog_command(ObelixCommand("ard_debug", param,{"timing": ObelixCommand.EXEC_FORCE_NOW}))
+        self.obelix.delegate_command(ObelixCommand("ard_debug", param,{"timing": ObelixCommand.EXEC_FORCE_NOW}))
 
         # self.obelix.debug_mode = not self.obelix.debug_mode
         if self.obelix.debug_mode:
