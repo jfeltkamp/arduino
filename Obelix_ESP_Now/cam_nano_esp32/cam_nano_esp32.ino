@@ -54,7 +54,7 @@ uint8_t MotionEngine::controllerSource() { return SRC_RASPI; }
 //  Globale Variablen
 // ============================================================
 
-static bool debugMode false
+static bool debugMode = false;
 
 // Warteschlange: ESP-NOW-Callback -> loop()
 static QueueHandle_t empfangsQueue = nullptr;
