@@ -57,6 +57,7 @@ class Obelix:
     # Command list listener (daemon).
     # Runs in infinite loop. Listens to incoming commands in the command list.
     def command_queue_listener(self):
+        counter = 0
         while self.listener_runs:
             time.sleep(0.1)
             if (len(self.command_queue) > 0) and self.cmd_go_next:
@@ -66,6 +67,11 @@ class Obelix:
                 if time.time() - self.await_fired_time > 20:
                     self.unblock_command_queue()
                     self.debug_msg("warn", f"Command timed out.")
+                    return
+                if counter % 30 == 0:
+                    self.analog_command(ObelixCommand("ard_status", "", {"timing": ObelixCommand.EXEC_FORCE_NOW}))
+                    self.debug_msg("warn", f"Requested status.")
+                    counter = 0
 
 
     # Delegate single or multiple commands:
@@ -94,7 +100,7 @@ class Obelix:
     def analog_command(self, command):
         if not isinstance(command, ObelixCommand):
             return False
-        timing_opt = command.options.get("queue")
+        timing_opt = command.options.get("timing")
         if timing_opt == ObelixCommand.EXEC_FORCE_NOW:
             # Mode for interrupting commands in critical state e.g. danger stop.
             self.exec_command(command)

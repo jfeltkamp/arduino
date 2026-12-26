@@ -95,12 +95,15 @@ class ObelixSerialConverter:
                     "enable": values[0],
                 }
             case "ard_debug":
-                # Erwartet: x-position
                 return {
                     "to": "all",
                     "cmd": "debug",
                     "src": "raspi",
                     "enable": values[0],
+                }
+            case "ard_status":
+                return {
+                    "cmd": "status"
                 }
 
             case _:
