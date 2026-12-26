@@ -68,6 +68,7 @@ class Obelix:
                 if time.time() - self.await_fired_time > 20:
                     self.unblock_command_queue()
                     self.debug_msg("warn", f"Command timed out.")
+                    counter = 0
                 if counter % 30 == 0:
                     self.analog_command(ObelixCommand("ard_status", "", {"timing": ObelixCommand.EXEC_FORCE_NOW}))
                     self.debug_msg("warn", f"Requested status.")
