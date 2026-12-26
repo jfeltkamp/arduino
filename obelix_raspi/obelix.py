@@ -60,6 +60,7 @@ class Obelix:
         counter = 0
         while self.listener_runs:
             time.sleep(0.1)
+            counter += 1
             if (len(self.command_queue) > 0) and self.cmd_go_next:
                 self.exec_command(self.command_queue[0])
                 self.command_queue.pop(0)
